@@ -1,0 +1,24 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": [
+      "node"
+    ],
+    "noEmit": true
+  },
+  "include": [
+    "tests",
+    "backend",
+    "shared",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "vitest.config.ts",
+    "scripts"
+  ]
+}

@@ -1,0 +1,71 @@
+/* مولّد بواسطة scripts/setup-thmanyah.ts — لا تعدّله يدويًا */
+@font-face {
+  font-family: 'Thmanyah Sans';
+  src: local('thmanyah sans Light'), local('thmanyahsans-Light');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Sans';
+  src: local('thmanyah sans Regular'), local('thmanyahsans-Regular');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Sans';
+  src: local('thmanyah sans Medium'), local('thmanyahsans-Medium');
+  font-weight: 500 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Sans';
+  src: local('thmanyah sans Bold'), local('thmanyahsans-Bold');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Sans';
+  src: local('thmanyah sans Black'), local('thmanyahsans-Black');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Display';
+  src: local('thmanyah serif display Light'), local('thmanyahserifdisplay-Light');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Display';
+  src: local('thmanyah serif display Regular'), local('thmanyahserifdisplay-Regular');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Display';
+  src: local('thmanyah serif display Medium'), local('thmanyahserifdisplay-Medium');
+  font-weight: 500 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Display';
+  src: local('thmanyah serif display Bold'), local('thmanyahserifdisplay-Bold');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Thmanyah Serif Display';
+  src: local('thmanyah serif display Black'), local('thmanyahserifdisplay-Black');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}

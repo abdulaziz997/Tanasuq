@@ -1,0 +1,16 @@
+# Allow list: only what the build needs, so secrets and local data can never enter the image
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!tsconfig.server.json
+!tsconfig.app.json
+!vite.config.ts
+!backend
+!shared
+!frontend
+!database
+database/*
+!database/projects.csv
+!database/road_segments.csv
+**/.env*

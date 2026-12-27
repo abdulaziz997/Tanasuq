@@ -1,0 +1,670 @@
+@import 'tailwindcss';
+
+/* شاشات سطح المكتب القصيرة (مثل 1366×768): تضييق المؤشرات حتى تتسع قائمة المراجعة */
+@custom-variant short (@media (min-width: 1024px) and (max-height: 860px));
+
+/*
+ * Design tokens — هوية «تناسق» 5: عاجي دافئ + فحمي للهيكل + برتقالي للإجراء فقط.
+ * الوضع الفاتح هو الافتراضي (مناسب للبروجكتر)، والوضع الداكن السابق اختياري عبر html[data-theme='dark'].
+ * لا أبيض ناصع في المساحات الكبيرة. أزرار الإجراء بـ action (#D04208) لأن الأبيض على #E34B0A تباينه 3.98:1؛
+ * #E34B0A للإبراز (accent): العنصر النشط والعلامات والخطوط.
+ */
+@theme {
+  /* خط واحد لكل الواجهة: ثمانية سيرف ديسبلاي المثبّت محليًا؛ ثمانية سانس ثم IBM Plex بديلان */
+  --font-sans: 'Thmanyah Serif Display', 'Thmanyah Sans', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --font-display: 'Thmanyah Serif Display', 'Thmanyah Sans', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --font-heading: 'Thmanyah Serif Display', 'Thmanyah Sans', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+
+  /* خلفية الصفحات والنص المباشر عليها (تتبدل مع الوضع) */
+  --color-canvas: #efe3d1;
+  --color-canvas-2: #e4d3bc;
+  --color-on-canvas: #2b211b;
+  --color-on-canvas-muted: #5e4b3c;
+  --color-canvas-line: #d6c3ac;
+
+  /* الهيكل: شريط علوي رملي فاتح وشريط أيقونات بيج أغمق قليلًا؛ لا أسود */
+  --color-chrome: #f7eee2;
+  --color-rail: #e9dac6;
+  --color-rail-hover: #dfccb4;
+  /* بني ترابي داكن للعناصر الداكنة الصغيرة (التلميحات، زر التشغيل، لوحة الدخول) */
+  --color-charcoal: #3a2a20;
+  --color-charcoal-2: #4a3729;
+  --color-charcoal-3: #5c4636;
+
+  --color-ink: #2b211b; /* بني شديد الغمق للعناوين والنص */
+  --color-ink-2: #3a2a20;
+  --color-ink-soft: #4a3729;
+  --color-surface: #fbf4e9; /* البطاقات واللوحات */
+  --color-paper: #f3e8d7; /* مناطق داخلية ورؤوس الجداول */
+  --color-surface-2: #e7d7c1;
+  --color-surface-hover: #f6ebdb;
+  --color-field: #fdf8f0;
+  --color-body: #2b211b; /* 14.9:1 على البطاقة */
+  --color-muted: #5e4b3c; /* 7.5:1 على البطاقة */
+  --color-subtle: #7a6553; /* 5.0:1 */
+  --color-line: #d6c3ac;
+  --color-line-strong: #c2ab90;
+  --color-line-soft: #e8dac6;
+
+  --color-accent: #c85a24; /* برتقالي محروق: العنصر النشط والعلامات */
+  --color-action: #b8501f; /* أزرار رئيسية: أبيض عليه 5.0:1 */
+  --color-action-strong: #93401a;
+  --color-action-bg: #f6dfcb;
+
+  /* ألوان دلالية: الخط/العلامة بلون صريح، والنص بدرجة أغمق تحقق التباين */
+  --color-high: #b42318;
+  --color-high-bg: #f8ddd5;
+  --color-high-line: #d3312b;
+  --color-medium: #8a5300; /* فرصة تنسيق */
+  --color-medium-bg: #f7e6c3;
+  --color-medium-line: #d58a00;
+  --color-clear: #066a4d;
+  --color-clear-bg: #dcebdf;
+  --color-clear-line: #087a59;
+  --color-confirm: #1e4e79;
+  --color-confirm-bg: #dce5ee;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 18px;
+
+  --shadow-sm: 0 1px 2px rgb(74 48 25 / 0.07), 0 1px 1px rgb(74 48 25 / 0.04);
+  --shadow-md: 0 10px 24px -14px rgb(74 48 25 / 0.32), 0 2px 4px rgb(74 48 25 / 0.06);
+  --shadow-lg: 0 26px 52px -22px rgb(58 38 20 / 0.42), 0 4px 12px rgb(58 38 20 / 0.08);
+
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+
+  --animate-page-in: page-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* الوضع الداكن الاختياري: خلفية فحمية وبطاقات عاجية مطفأة كما في النسخة السابقة */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #121212;
+  --color-canvas-2: #1b1b1b;
+  --color-on-canvas: #ffffff;
+  --color-on-canvas-muted: #bdb6ab;
+  --color-canvas-line: #34312d;
+  --color-surface: #eee8dc;
+  --color-paper: #e5ddcf;
+  --color-surface-hover: #e7e0d2;
+  --color-field: #f5f0e7;
+  --color-line-soft: #e0d7c8;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    accent-color: var(--color-action);
+    caret-color: var(--color-action);
+    scrollbar-color: #c2ab90 transparent;
+    color-scheme: light;
+  }
+  body {
+    @apply bg-canvas font-sans text-on-canvas antialiased;
+    font-size: 16px;
+    /* العربية تحتاج سطرًا أوسع، ولا تباعد بين الحروف */
+    line-height: 1.75;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'kern' 1;
+    /* أوزان حقيقية فقط (300/400/500/700/900)؛ لا تسميك أو إمالة اصطناعية */
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-ink;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    letter-spacing: 0;
+  }
+  table {
+    line-height: 1.6;
+  }
+  button,
+  [role='button'],
+  summary,
+  select,
+  input[type='file'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: #f3cdb4;
+    color: var(--color-ink);
+  }
+  a,
+  .underline {
+    text-underline-offset: 3px;
+  }
+  dialog::backdrop {
+    background: rgb(23 23 23 / 0.5);
+  }
+}
+
+/* البطاقات الكريمية تحمل لون النص الداكن افتراضيًا في الوضعين (أدوات النص تتغلب عليه) */
+:where(.bg-surface, .bg-paper, dialog) {
+  color: var(--color-body);
+}
+
+/* ---------- الخريطة ---------- */
+/* خلفية فاتحة محايدة دافئة: الشوارع واضحة ومطفأة حتى لا تنافس مسارات المشاريع (تلوين البلاطات فقط) */
+.map-tiles.leaflet-container {
+  background: #e9dcc6;
+}
+.map-tiles .leaflet-tile-pane {
+  /* رملية فاتحة لكن أوضح: الطرق وحدود الأحياء مقروءة على البروجكتر دون منافسة المسارات */
+  filter: grayscale(0.55) sepia(0.32) saturate(0.95) brightness(0.97) contrast(1.12);
+}
+:root[data-theme='dark'] .map-tiles.leaflet-container {
+  background: #262626;
+}
+:root[data-theme='dark'] .map-tiles .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) grayscale(0.6) brightness(0.98) contrast(0.88);
+}
+.map-tiles .leaflet-control-attribution {
+  background: rgb(251 244 233 / 0.88);
+  color: #5e4b3c;
+}
+.map-tiles .leaflet-control-attribution a {
+  color: #93401a;
+}
+:root[data-theme='dark'] .map-tiles .leaflet-control-attribution {
+  background: rgb(18 18 18 / 0.75);
+  color: #bdbdbd;
+}
+:root[data-theme='dark'] .map-tiles .leaflet-control-attribution a {
+  color: #fdba74;
+}
+.map-tiles .leaflet-bar {
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+.map-tiles .leaflet-bar a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-line);
+  font-size: 20px;
+}
+.map-tiles .leaflet-bar a:hover {
+  background: var(--color-paper);
+}
+/* أزرار التكبير أعلى يسار الخريطة؛ تنزاح بجانب لوحة التفاصيل حين تُفتح حتى لا تغطيها */
+.map-workspace .leaflet-top {
+  transition: transform 280ms var(--ease-out-soft);
+}
+@media (min-width: 1024px) {
+  [data-panel='true'] .map-workspace .leaflet-top.leaflet-left {
+    transform: translateX(440px);
+  }
+  /* الإنجليزية: اللوحة يمينًا فتنزاح أزرار التكبير يسارًا */
+  [data-panel='true'] .map-workspace .leaflet-top.leaflet-right {
+    transform: translateX(-440px);
+  }
+  .map-workspace .leaflet-top.leaflet-right {
+    margin-top: 6px;
+    margin-right: 6px;
+  }
+  .map-workspace .leaflet-top.leaflet-left {
+    margin-top: 6px;
+    margin-left: 6px;
+  }
+}
+@media (max-width: 1023px) {
+  /* فوق شريط التنقل السفلي والشريط الزمني على الجوال */
+  .map-workspace .leaflet-bottom {
+    bottom: 208px;
+  }
+}
+
+/* الشريط الزمني: مسار رفيع يمتلئ بالبرتقالي حتى اليوم المختار، ومقبض واضح قابل للمس */
+.timeline-range {
+  appearance: none;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.timeline-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-accent) var(--pct), var(--color-surface-2) var(--pct));
+}
+.timeline-range::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-accent) var(--pct), var(--color-surface-2) var(--pct));
+}
+.timeline-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8.5px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 4px solid var(--color-accent);
+  box-shadow: 0 2px 6px rgb(40 30 15 / 0.35);
+  transition: transform 150ms ease-out;
+}
+.timeline-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 4px solid var(--color-accent);
+}
+.timeline-range.is-thin {
+  height: 22px;
+}
+.timeline-range.is-thin::-webkit-slider-runnable-track {
+  height: 4px;
+}
+.timeline-range.is-thin::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-width: 3px;
+}
+.timeline-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.timeline-range.is-idle::-webkit-slider-thumb {
+  border-color: var(--color-line-strong);
+}
+.timeline-range:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* مؤشرات التعارض: كبيرة وواضحة على البروجكتر؛ الشكل والرمز يميزان النوع لا اللون وحده */
+.alert-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 3px solid #fffaf0;
+  color: #fff;
+  box-shadow: 0 4px 12px rgb(40 30 15 / 0.35);
+  transition: transform 180ms var(--ease-out-soft);
+}
+.alert-pin svg {
+  width: 22px;
+  height: 22px;
+}
+.alert-pin::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.18;
+  z-index: -1;
+}
+.alert-pin.is-high {
+  background: #d3312b;
+}
+.alert-pin.is-high::before {
+  background: #d3312b;
+}
+.alert-pin.is-medium {
+  background: #d58a00;
+  border-radius: 12px;
+}
+.alert-pin.is-medium::before {
+  background: #d58a00;
+  border-radius: 18px;
+}
+.alert-pin.is-dimmed {
+  opacity: 0.45;
+  filter: saturate(0.6);
+}
+.alert-pin:hover {
+  transform: scale(1.08);
+}
+.alert-pin.is-selected {
+  transform: scale(1.18);
+  box-shadow:
+    0 0 0 3px var(--color-charcoal),
+    0 6px 16px rgb(58 38 20 / 0.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alert-pin {
+    animation: pin-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  /* نبض خفيف للمؤشر المحدد فقط */
+  .alert-pin.is-selected::before {
+    animation: pin-pulse 1.8s ease-out infinite;
+  }
+}
+/* أسماء الشريط الجانبي: تظهر وتختفي بانتقال سلس في الاتجاهين */
+.rail-label {
+  max-width: 0;
+  margin-inline-start: 0;
+  opacity: 0;
+  transform: translateX(8px);
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    max-width 240ms var(--ease-out-soft),
+    margin 240ms var(--ease-out-soft),
+    opacity 160ms ease-out,
+    transform 240ms var(--ease-out-soft);
+}
+/* LTR: الاسم يدخل من اليسار */
+[dir='ltr'] .rail-label {
+  transform: translateX(-8px);
+}
+[data-expanded='true'] .rail-label,
+[dir='ltr'] [data-expanded='true'] .rail-label {
+  max-width: 170px;
+  margin-inline-start: 12px;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0ms, 0ms, 60ms, 0ms;
+}
+
+/* تبديل محتوى لوحة التفاصيل عند اختيار تنبيه آخر دون إغلاقها */
+@media (prefers-reduced-motion: no-preference) {
+  .detail-swap {
+    animation: swap-in 220ms var(--ease-out-soft) both;
+  }
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes label-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+@keyframes pin-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes pin-pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.35;
+  }
+  70%,
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* لوحة التفاصيل: Slide + Fade من اليسار على سطح المكتب، ومن الأسفل كـ Bottom Sheet على الجوال */
+@media (prefers-reduced-motion: no-preference) {
+  .detail-panel {
+    animation: panel-in 280ms var(--ease-out-soft) both;
+  }
+  .detail-panel[data-closing] {
+    animation: panel-out 200ms ease-in both;
+  }
+  /* الإنجليزية: اللوحة جهة اليمين فتنزلق من اليمين */
+  [dir='ltr'] .detail-panel {
+    animation-name: panel-in-ltr;
+  }
+  [dir='ltr'] .detail-panel[data-closing] {
+    animation-name: panel-out-ltr;
+  }
+  @media (max-width: 1023px) {
+    .detail-panel,
+    [dir='ltr'] .detail-panel {
+      animation-name: sheet-in;
+    }
+    [dir='ltr'] .detail-panel[data-closing] {
+      animation-name: sheet-out;
+    }
+    .detail-panel[data-closing] {
+      animation-name: sheet-out;
+    }
+  }
+}
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes panel-in-ltr {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes panel-out-ltr {
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+
+/* انتقال بسيط للمسارات عند تغيّر الفترة أو الفلتر أو التحديد */
+@media (prefers-reduced-motion: no-preference) {
+  .map-tiles .leaflet-overlay-pane path {
+    animation: fade-in 260ms ease-out;
+  }
+}
+
+/* أقسام لوحة التفاصيل: فواصل خفيفة ومسافات مريحة؛ الصناديق المؤطرة تبقى دون فاصل */
+.detail-sections > * + * {
+  margin-top: 16px;
+}
+.detail-sections > * + :not(.is-boxed) {
+  border-top: 1px solid var(--color-line-soft);
+  padding-top: 16px;
+}
+
+/* في طبقة components حتى تتغلب عليها أدوات Tailwind (مثل الصف المحدد) */
+@layer components {
+/* ---------- الجداول ---------- */
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: inset 0 -1px 0 var(--color-line);
+}
+.data-table tbody tr:nth-child(even) {
+  background: rgb(238 230 215 / 0.45);
+}
+.data-table tbody tr {
+  transition: background-color 150ms ease-out;
+}
+.data-table tbody tr:hover {
+  background: var(--color-surface-hover);
+}
+
+/* بطاقات قابلة للنقر: ارتفاع بسيط عند المرور */
+.lift {
+  transition:
+    transform 180ms var(--ease-out-soft),
+    box-shadow 180ms var(--ease-out-soft),
+    border-color 150ms ease-out;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+}
+
+/* Skeleton: لمعان هادئ على قاعدة عاجية */
+.skeleton {
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--color-paper) 0%, var(--color-surface-2) 40%, var(--color-paper) 80%) 0 0 / 300% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -300% 0;
+  }
+}
+
+/* معرّفات وتواريخ لاتينية معزولة داخل نص عربي */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
+/* علامة المسار الهندسية: خط برتقالي قصير قبل عناوين الأقسام */
+.route-tick {
+  position: relative;
+  padding-inline-start: 14px;
+}
+.route-tick::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.55em;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 2px solid var(--color-accent);
+}
+
+/* شريط اللوحة: سطح فحمي مسطح؛ الطابع الهندسي يأتي من رسمة المسارات فقط */
+.leaflet-container {
+  font-family: var(--font-sans);
+}
+.leaflet-tooltip {
+  direction: rtl;
+  text-align: right;
+}
+[dir='ltr'] .leaflet-tooltip {
+  direction: ltr;
+  text-align: left;
+}
+
+/* درج جانبي من نهاية السطر */
+dialog.drawer {
+  margin: 0;
+  margin-inline-start: auto;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: fade-in var(--duration-base) var(--ease-out-soft);
+  }
+  dialog.drawer[open] {
+    animation: slide-in var(--duration-base) var(--ease-out-soft);
+  }
+  dialog[open]::backdrop {
+    animation: fade-in var(--duration-base) ease-out;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* الطباعة: A4 دون التنقل والأزرار، والرسوم SVG تُطبع دون الحاجة لخلفيات */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body {
+    font-size: 11pt;
+  }
+  .avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}

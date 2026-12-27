@@ -1,0 +1,48 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python virtual environments
+.venv/
+venv/
+env/
+__pycache__/
+
+# Local database, uploads, session secret and backups
+database/*.db
+database/*.db-*
+database/private/
+database/backups/
+
+# Test output
+test-results/
+playwright-report*/
+blob-report/
+coverage/
+screenshots/
+*.log
+
+# Personal notes, not part of the project
+docs/private/
+
+# Licensed font files (not redistributable)
+frontend/public/fonts/thmanyah/*
+!frontend/public/fonts/thmanyah/.gitkeep
+
+# System and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+.idea/
+.vscode/
+*.swp
+*.zip

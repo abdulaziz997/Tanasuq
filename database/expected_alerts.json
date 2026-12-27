@@ -1,0 +1,32 @@
+{
+  "synthetic": true,
+  "project_count": 12,
+  "road_segment_count": 6,
+  "alert_count": 3,
+  "alerts": [
+    {
+      "project_ids": [
+        "P01",
+        "P02"
+      ],
+      "rule": "SIMULTANEOUS",
+      "overlap_days": 6
+    },
+    {
+      "project_ids": [
+        "P03",
+        "P04"
+      ],
+      "rule": "REWORK_RISK",
+      "gap_days": 15
+    },
+    {
+      "project_ids": [
+        "P05",
+        "P06"
+      ],
+      "rule": "COORDINATION",
+      "gap_days": 5
+    }
+  ]
+}

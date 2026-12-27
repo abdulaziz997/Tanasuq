@@ -1,0 +1,97 @@
+{
+  "note": "مرجع قياس فقط لسكربت eval:extraction (Gemini). لا يستخدمه التطبيق بدل التحليل. القيمة المتوقعة هي ما يُعبّأ تلقائيًا (null = يبقى فارغًا).",
+  "documents": {
+    "A_water_letter.txt": {
+      "fields": {
+        "project_name": "تمديد شبكة مياه",
+        "agency_candidate": "جهة المياه",
+        "work_type": "water",
+        "road_segment_candidate": "S01",
+        "start_date": "2027-01-01",
+        "end_date": "2027-01-20",
+        "location_text": null,
+        "requires_excavation": null
+      },
+      "constraints": [
+        {
+          "type": "fixed_schedule",
+          "date_value": null,
+          "depends_on_project_id": null
+        }
+      ]
+    },
+    "B_lighting_letter.txt": {
+      "fields": {
+        "project_name": "صيانة إنارة الطريق",
+        "agency_candidate": "جهة الإنارة",
+        "work_type": "lighting",
+        "road_segment_candidate": "S01",
+        "start_date": "2027-01-15",
+        "end_date": "2027-01-25",
+        "location_text": null,
+        "requires_excavation": null
+      },
+      "constraints": [
+        {
+          "type": "latest_finish",
+          "date_value": "2027-01-31",
+          "depends_on_project_id": null
+        }
+      ]
+    },
+    "C_incomplete_asphalt.txt": {
+      "fields": {
+        "project_name": "أعمال سفلتة",
+        "agency_candidate": "جهة الطرق",
+        "work_type": "asphalt",
+        "road_segment_candidate": null,
+        "start_date": null,
+        "end_date": null,
+        "requires_excavation": null
+      },
+      "constraints": [
+        {
+          "type": "depends_on",
+          "date_value": null,
+          "depends_on_project_id": "P01"
+        }
+      ]
+    },
+    "D_sewer_letter.pdf": {
+      "fields": {
+        "project_name": "إحلال خط صرف صحي رئيسي",
+        "agency_candidate": "جهة الصرف الصحي",
+        "work_type": "sewer",
+        "requires_excavation": "yes",
+        "road_segment_candidate": "S04",
+        "start_date": "2027-03-04",
+        "end_date": "2027-03-18"
+      },
+      "constraints": [
+        {
+          "type": "latest_finish",
+          "date_value": "2027-03-31",
+          "depends_on_project_id": null
+        }
+      ]
+    },
+    "E_scanned_water_letter.pdf": {
+      "fields": {
+        "project_name": "توصيل خط مياه فرعي",
+        "agency_candidate": "جهة المياه",
+        "work_type": "water",
+        "requires_excavation": "yes",
+        "road_segment_candidate": "S05",
+        "start_date": "2027-03-15",
+        "end_date": "2027-03-25"
+      },
+      "constraints": [
+        {
+          "type": "fixed_schedule",
+          "date_value": null,
+          "depends_on_project_id": null
+        }
+      ]
+    }
+  }
+}

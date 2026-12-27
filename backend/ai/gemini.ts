@@ -1,0 +1,205 @@
+/**
+ * عميل Gemini على الخادم فقط (حزمة Google الرسمية @google/genai).
+ * المفتاح يُقرأ من GEMINI_API_KEY في بيئة الخادم، ولا يُرسل إلى المتصفح أبدًا.
+ * اسم النموذج من GEMINI_MODEL؛ إن تُرك فارغًا يُختار نموذج Flash متاح لهذا المفتاح من قائمة النماذج.
+ */
+import { ApiError, GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { L } from '../../shared/i18n.js';
+
+export interface GeminiConfig {
+  apiKey: string;
+  /** النموذج المحدد في .env، أو null للاختيار التلقائي */
+  model: string | null;
+}
+
+export function geminiConfigFromEnv(env = process.env): GeminiConfig | null {
+  const apiKey = env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return { apiKey, model: env.GEMINI_MODEL?.trim() || null };
+}
+
+/** خطأ مصنّف من Gemini: النوع يحدد رسالة الواجهة والانتقال إلى وضع العرض */
+export class GeminiError extends Error {
+  constructor(
+    readonly kind: 'rate_limit' | 'unavailable' | 'timeout' | 'auth' | 'model' | 'bad_response' | 'network',
+    message: string,
+    readonly retryAfterMs: number | null = null,
+    /** رمز HTTP من Gemini إن وُجد (للتشخيص وتجربة بديل) */
+    readonly httpStatus: number | null = null,
+  ) {
+    super(message);
+  }
+}
+
+export interface GeminiClient {
+  readonly configuredModel: string | null;
+  listFlashModels(): Promise<string[]>;
+  resolveModel(): Promise<string>;
+  generateJson(req: GenerateJsonRequest): Promise<{ text: string; model: string }>;
+}
+
+/** طلب رد JSON منظم. files: ملفات مرفقة (مثل PDF ممسوح) تُرسل من الخادم مباشرة إلى Gemini */
+export interface GenerateJsonRequest {
+  system: string;
+  prompt: string;
+  schema: object;
+  timeoutMs: number;
+  files?: { mimeType: string; data: Buffer }[];
+  maxOutputTokens?: number;
+  /** تفكير منخفض لمهام النسخ والاستخراج: أسرع وأقل استهلاكًا لرموز الإخراج */
+  lowThinking?: boolean;
+}
+
+/** ترتيب نماذج Flash النصية: الأحدث أولًا، والمستقر قبل التجريبي، ودون lite/image/tts/live/omni */
+export function rankFlashModels(names: string[]): string[] {
+  const candidates = names
+    .map((n) => n.replace(/^models\//, ''))
+    .filter((n) => /flash/i.test(n) && !/lite|image|tts|live|audio|embedding|omni|thinking-exp|8b/i.test(n));
+  const version = (n: string) => Number(/gemini-(\d+(?:\.\d+)?)/.exec(n)?.[1] ?? 0);
+  const unstable = (n: string) => (/preview|exp|latest/i.test(n) ? 1 : 0);
+  return candidates.sort((a, b) => version(b) - version(a) || unstable(a) - unstable(b) || a.length - b.length);
+}
+
+export function pickFlashModel(names: string[]): string | null {
+  return rankFlashModels(names)[0] ?? null;
+}
+
+/** أقصى عدد نماذج تُجرّب في الطلب الواحد عند ضغط الخدمة (503) أو غياب النموذج */
+const MAX_MODEL_TRIES = 3;
+
+function retryAfter(e: ApiError): number | null {
+  // رسالة 429 من Gemini قد تتضمن retryDelay مثل "37s"
+  const m = /retryDelay"?\s*:\s*"?(\d+(?:\.\d+)?)s/.exec(e.message);
+  return m ? Math.ceil(Number(m[1]) * 1000) : null;
+}
+
+export function classifyGeminiError(e: unknown): GeminiError {
+  if (e instanceof GeminiError) return e;
+  if (e instanceof ApiError) {
+    if (e.status === 429) return new GeminiError('rate_limit', L('تجاوزت حد الطلبات المجاني لـGemini مؤقتًا.', 'The free Gemini request limit was reached for now.'), retryAfter(e));
+    if (e.status === 401 || e.status === 403) return new GeminiError('auth', L('مفتاح Gemini غير صالح أو لا يملك الصلاحية.', 'The Gemini key is invalid or lacks permission.'));
+    if (e.status === 404) return new GeminiError('model', L('النموذج المحدد في GEMINI_MODEL غير متاح لهذا المفتاح.', 'The GEMINI_MODEL model is not available for this key.'));
+    if (e.status === 400) return new GeminiError('bad_response', L('رفض Gemini الطلب.', 'Gemini rejected the request.'), null, 400);
+    if (e.status === 504) return new GeminiError('timeout', L('انتهت مهلة المعالجة لدى Gemini.', 'Gemini ran out of time processing the request.'), null, 504);
+    if (e.status >= 500) return new GeminiError('unavailable', L('خدمة Gemini غير متاحة مؤقتًا.', 'Gemini is temporarily unavailable.'), null, e.status);
+    return new GeminiError('unavailable', L(`خطأ من Gemini (${e.status}).`, `Gemini error (${e.status}).`));
+  }
+  if (e instanceof Error && (e.name === 'AbortError' || /aborted|timeout/i.test(e.message))) return new GeminiError('timeout', L('انتهت مهلة الاتصال بـGemini.', 'The Gemini request timed out.'));
+  return new GeminiError('network', L('تعذّر الاتصال بخدمة Gemini.', 'Could not reach Gemini.'));
+}
+
+export function createGeminiClient(config: GeminiConfig): GeminiClient {
+  // لا إعادة محاولة تلقائية داخل الحزمة: نتحكم في المحاولات والمهلة بأنفسنا
+  const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { retryOptions: { attempts: 1 } } });
+  let resolved: string | null = config.model;
+  let ranked: string[] | null = null;
+
+  async function listFlashModels() {
+    const names: string[] = [];
+    const pager = await ai.models.list({ config: { pageSize: 100 } });
+    for await (const m of pager) {
+      if (m.name && (m.supportedActions ?? []).includes('generateContent')) names.push(m.name.replace(/^models\//, ''));
+    }
+    return names.filter((n) => /flash/i.test(n));
+  }
+
+  async function fallbacks(exclude: Set<string>) {
+    try {
+      ranked ??= rankFlashModels(await listFlashModels());
+    } catch {
+      ranked = [];
+    }
+    return ranked.filter((m) => !exclude.has(m));
+  }
+
+  async function callModel(model: string, req: GenerateJsonRequest, timeoutMs: number) {
+    const { system, prompt, schema } = req;
+    const fileParts = (req.files ?? []).map((f) => ({ inlineData: { mimeType: f.mimeType, data: f.data.toString('base64') } }));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await ai.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [...fileParts, { text: prompt }] }],
+        config: {
+          systemInstruction: system,
+          responseMimeType: 'application/json',
+          responseJsonSchema: schema,
+          temperature: 0.2,
+          maxOutputTokens: req.maxOutputTokens ?? 4096,
+          // نماذج 2.5: إيقاف التفكير يقلل الزمن ويحفظ رموز الإخراج للرد نفسه؛ نماذج 3 فأحدث: مستوى منخفض عند الطلب
+          ...(/2\.5/.test(model)
+            ? { thinkingConfig: { thinkingBudget: 0 } }
+            : req.lowThinking && /gemini-(?:[3-9]|\d{2,})/.test(model)
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
+          abortSignal: controller.signal,
+          httpOptions: { timeout: timeoutMs },
+        },
+      });
+      const finish = String(res.candidates?.[0]?.finishReason ?? '');
+      if (finish === 'MAX_TOKENS') throw new GeminiError('bad_response', L('انقطع رد Gemini قبل اكتماله.', 'The Gemini reply was cut off before it finished.'));
+      if (/SAFETY|RECITATION|PROHIBITED|BLOCKLIST|SPII/.test(finish)) throw new GeminiError('bad_response', L('امتنع Gemini عن معالجة هذا المحتوى.', 'Gemini declined to process this content.'));
+      const text = res.text;
+      if (!text) throw new GeminiError('bad_response', L('رد Gemini فارغ.', 'Gemini returned an empty reply.'));
+      return text;
+    } catch (e) {
+      const err = classifyGeminiError(e);
+      // سجل تشخيصي على الخادم فقط: النموذج ونوع الخطأ ورسالة Google المختصرة (لا تحتوي المفتاح)
+      const detail = e instanceof ApiError ? ` ${e.status} ${String(e.message).replace(/\s+/g, ' ').slice(0, 160)}` : '';
+      console.warn(`Gemini (${model}): ${err.kind}${detail}`);
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    configuredModel: config.model,
+    listFlashModels,
+    async resolveModel() {
+      if (resolved) return resolved;
+      try {
+        const picked = pickFlashModel(await listFlashModels());
+        if (!picked) throw new GeminiError('model', L('لا يوجد نموذج Flash متاح لهذا المفتاح.', 'No Flash model is available for this key.'));
+        resolved = picked;
+        return picked;
+      } catch (e) {
+        throw classifyGeminiError(e);
+      }
+    },
+    async generateJson(req) {
+      const deadline = Date.now() + req.timeoutMs;
+      const tried = new Set<string>();
+      let model = await this.resolveModel();
+      let current = req;
+      // حد لكل محاولة حتى لا يستهلك نموذج بطيء المهلة كلها ويبقى وقت لنموذج بديل
+      const perAttempt = Math.max(30_000, Math.floor(req.timeoutMs / 2));
+      for (;;) {
+        tried.add(model);
+        const left = deadline - Date.now();
+        if (left < 2_000) throw new GeminiError('timeout', L('انتهت مهلة الاتصال بـGemini.', 'The Gemini request timed out.'));
+        try {
+          const text = await callModel(model, current, Math.min(left, perAttempt));
+          // نثبّت النموذج الذي نجح حتى لا نكرر تجربة نموذج مضغوط في كل طلب
+          if (model !== resolved) console.log(`مساعد التنسيق: انتقل إلى ${model} لأن ${resolved} غير متاح مؤقتًا.`);
+          resolved = model;
+          return { text, model };
+        } catch (e) {
+          const err = e as GeminiError;
+          // إن رفض النموذج إعداد التفكير نعيد المحاولة على النموذج نفسه دونه مرة واحدة
+          if (err.httpStatus === 400 && current.lowThinking) {
+            current = { ...current, lowThinking: false };
+            tried.delete(model);
+            continue;
+          }
+          const retryable = err.kind === 'unavailable' || err.kind === 'model' || err.kind === 'timeout';
+          if (!retryable || tried.size >= MAX_MODEL_TRIES) throw err;
+          const next = (await fallbacks(tried))[0];
+          if (!next) throw err;
+          model = next;
+        }
+      }
+    },
+  };
+}
