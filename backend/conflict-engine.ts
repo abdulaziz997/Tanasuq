@@ -15,12 +15,12 @@ import {
 } from '../shared/types.js';
 
 /**
- * ثوابت تجريبية للمحرك. ليست اشتراطات بلدية رسمية.
+ * Experimental engine constants. Not official municipal requirements.
  */
 export const ENGINE_SETTINGS = {
-  /** أقصى فاصل (بالأيام) بين نهاية السفلتة وبداية حفر لاحق لإطلاق تنبيه إعادة الحفر */
+  /** Maximum gap (days) between the end of asphalting and the start of later excavation that triggers a rework alert */
   reworkWindowDays: 90,
-  /** أقصى فاصل (بالأيام) بين عملي حفر لجهتين مختلفتين لاقتراح التنسيق */
+  /** Maximum gap (days) between excavation works of two different agencies that suggests coordination */
   coordinationWindowDays: 30,
 } as const;
 
@@ -30,7 +30,7 @@ interface Span {
   end: number;
 }
 
-/** قواعد الحفر تستخدم الحقل المؤكد فقط؛ «غير محدد» لا يُعامل كحفر ولا كغير حفر */
+/** Excavation rules use the confirmed field only; "not specified" is treated neither as excavation nor as no excavation */
 const isDig = (p: ProjectSummary) => p.requires_excavation === 'yes';
 const maybeDig = (p: ProjectSummary) => p.requires_excavation !== 'no';
 
@@ -51,7 +51,7 @@ function label(p: ProjectSummary): string {
   return `${p.project_id} (${WORK_TYPE_LABELS[p.work_type]} — ${p.agency})`;
 }
 
-/** أسماء أنواع العمل معرّفة بأل للعناوين */
+/** Work type names with the Arabic definite article, for titles */
 const DEFINITE: Record<ProjectSummary['work_type'], string> = {
   asphalt: 'السفلتة',
   water: 'المياه',
@@ -61,12 +61,12 @@ const DEFINITE: Record<ProjectSummary['work_type'], string> = {
   lighting: 'الإنارة',
 };
 
-/** عدد الأيام بصيغة لغة الطلب الحالية */
+/** Day count worded in the current request language */
 export function daysWord(n: number): string {
   return daysText(n);
 }
 
-/** أسماء أنواع العمل بالإنجليزية للعناوين (صغيرة داخل الجملة) */
+/** English work type names for titles (lowercase within a sentence) */
 const EN_TYPE: Record<ProjectSummary['work_type'], string> = {
   asphalt: 'asphalt',
   water: 'water',
@@ -77,7 +77,7 @@ const EN_TYPE: Record<ProjectSummary['work_type'], string> = {
 };
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-/** النص الإنجليزي للتنبيه نفسه: الصياغة فقط تختلف، القاعدة والأرقام من المطابقة ذاتها */
+/** English text of the same alert: only the wording differs; the rule and numbers come from the same match */
 function describeEn(m: Match): { title: string; summary: string; explanation: string; suggestion: string } {
   const e = m.earlier.project;
   const l = m.later.project;
@@ -129,11 +129,11 @@ interface Match {
   later: Span;
 }
 
-/** يطبق القواعد على زوج على المقطع نفسه ويعيد أعلى قاعدة منطبقة فقط. */
+/** Applies the rules to a pair on the same segment and returns only the highest applicable rule. */
 function matchPair(a: Span, b: Span): Match | null {
   const [earlier, later] = a.start < b.start || (a.start === b.start && a.end <= b.end) ? [a, b] : [b, a];
 
-  // 1) تداخل زمني: الحدان مشمولان
+  // 1) Time overlap: both bounds inclusive
   const overlapStart = Math.max(a.start, b.start);
   const overlapEnd = Math.min(a.end, b.end);
   if (overlapStart <= overlapEnd) {
@@ -145,10 +145,10 @@ function matchPair(a: Span, b: Span): Match | null {
     };
   }
 
-  // لا تداخل: الأسبق ينتهي قبل أن يبدأ اللاحق
+  // No overlap: the earlier one ends before the later one starts
   const gap = later.start - earlier.end;
 
-  // 2) إعادة الحفر بعد السفلتة
+  // 2) Excavation after asphalting
   if (
     earlier.project.work_type === 'asphalt' &&
     isDig(later.project) &&
@@ -158,7 +158,7 @@ function matchPair(a: Span, b: Span): Match | null {
     return { rule: 'REWORK_RISK', gap, earlier, later };
   }
 
-  // 3) فرصة تنسيق بين جهتين مختلفتين
+  // 3) Coordination opportunity between two different agencies
   if (
     isDig(earlier.project) &&
     isDig(later.project) &&
@@ -221,8 +221,8 @@ export function conflictKey(ids: [string, string], rule: RuleCode): string {
 }
 
 /**
- * يحلل جميع المشاريع ويعيد تنبيهًا واحدًا على الأكثر لكل زوج غير مرتب على المقطع نفسه.
- * دالة نقية: لا تقرأ تاريخ اليوم ولا تعدّل المدخلات.
+ * Analyzes all projects and returns at most one alert per unordered pair on the same segment.
+ * Pure function: does not read today's date or mutate its inputs.
  */
 export function analyzeConflicts(projects: readonly ProjectSummary[], segments: readonly RoadSegment[]): Conflict[] {
   const segmentNames = new Map(segments.map((s) => [s.road_segment_id, s.segment_name]));
@@ -277,8 +277,8 @@ function compareConflicts(a: Conflict, b: Conflict): number {
 }
 
 /**
- * حالات تحتاج استكمال بيانات: قاعدة حفر كانت ستنطبق لو أُكّد أن العمل يتطلب حفرًا.
- * لا تُعرض كتنبيه، بل كطلب استكمال «يتطلب حفرًا».
+ * Cases that need data completion: an excavation rule would apply if the work were confirmed to require excavation.
+ * Not shown as an alert, but as a request to complete "requires excavation".
  */
 export function findDataGaps(projects: readonly ProjectSummary[]): DataGap[] {
   const out: DataGap[] = [];
@@ -333,7 +333,7 @@ export function findDataGaps(projects: readonly ProjectSummary[]): DataGap[] {
   return out;
 }
 
-/** يقارن نتيجتين ويصنف التنبيهات إلى جديدة ومزالة ومستمرة. */
+/** Compares two results and classifies alerts as added, removed or persisting. */
 export function diffConflicts(before: readonly Conflict[], after: readonly Conflict[]) {
   const beforeMap = new Map(before.map((c) => [c.key, c]));
   const afterMap = new Map(after.map((c) => [c.key, c]));

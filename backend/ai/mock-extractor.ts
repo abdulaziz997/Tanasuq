@@ -2,9 +2,9 @@ import { L } from '../../shared/i18n.js';
 import { ExtractionError, type JsonModel } from './extract.js';
 
 /**
- * مزوّد اختبار وهمي حتمي، يُفعّل فقط عبر TANASEQ_AI_MOCK=1 لاختبارات المتصفح.
- * ليس ذكاءً اصطناعيًا: يقرأ أسطر «الحقل: القيمة» من نص المستند، ولا يقرأ الملفات الممسوحة.
- * الواجهة تعرض بوضوح أن المزوّد وهمي، ولا يُستخدم في التشغيل العادي.
+ * Deterministic mock test provider, enabled only via TANASEQ_AI_MOCK=1 for browser tests.
+ * It is not AI: it reads "field: value" lines from the document text and does not read scanned files.
+ * The UI clearly labels the provider as a mock, and it is not used in normal operation.
  */
 export function createMockExtractor(): JsonModel {
   return {

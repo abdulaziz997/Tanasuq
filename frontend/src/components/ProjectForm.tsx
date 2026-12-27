@@ -66,7 +66,7 @@ export function ProjectForm({
   const [busy, setBusy] = useState<'save' | 'preview' | null>(null);
   const dirty = JSON.stringify(d) !== JSON.stringify(initialDraft);
 
-  // التعديلات غير المحفوظة تُحمى عند التنقل
+  // Unsaved changes are protected during navigation
   useEffect(() => {
     setUnsaved(PROJECT_FORM_GUARD, dirty);
     return () => setUnsaved(PROJECT_FORM_GUARD, false);

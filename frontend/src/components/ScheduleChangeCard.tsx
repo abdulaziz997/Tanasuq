@@ -27,8 +27,8 @@ function ConflictLine({ c, prefix, tone }: { c: Conflict; prefix: string; tone: 
 }
 
 /**
- * بطاقة سيناريو: الأرقام من الخادم مباشرة. الحفظ زر صريح يغيّر موعد المشروع،
- * والخادم يتحقق من حداثة السيناريو والصلاحية والقيود قبل الحفظ.
+ * Scenario card: numbers come directly from the server. Saving is an explicit button that changes the project schedule,
+ * and the server checks scenario freshness, permission and constraints before saving.
  */
 export function ScheduleChangeCard({ change, rank, onApplied }: { change: ScheduleChange; rank?: number; onApplied?: () => void }) {
   const { flash, bumpData } = useSession();

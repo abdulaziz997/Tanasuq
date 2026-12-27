@@ -15,7 +15,7 @@ export interface AlertActions {
   onChanged: (alert: AlertView) => void;
 }
 
-/** صف تنبيه مختصر قابل للمسح السريع؛ الاختيار يفتح التفاصيل (بجانبه على الشاشات الكبيرة، تحته على الجوال). */
+/** Compact, scannable alert row; selecting it opens the details (beside it on large screens, below it on mobile). */
 export const AlertRow = memo(function AlertRow({ alert, selected, onSelect, children }: { alert: AlertView; selected: boolean; onSelect: (key: string) => void; children?: ReactNode }) {
   return (
     <article
@@ -37,7 +37,7 @@ export const AlertRow = memo(function AlertRow({ alert, selected, onSelect, chil
           ) : null}
         </span>
         <span className="mt-1.5 block text-[16px] leading-snug font-bold text-ink">{alert.title}</span>
-        {/* عند فتح التفاصيل تحت الصف (الجوال) لا نكرر السبب */}
+        {/* When details open below the row (mobile), the reason is not repeated */}
         {selected && children ? null : (
           <span className="mt-0.5 line-clamp-2 block text-[14px] text-body">
             <BidiText text={alert.summary} />
@@ -71,7 +71,7 @@ function ProjectChip({ p }: { p: AlertView['projects'][number] }) {
   );
 }
 
-/** تفاصيل التنبيه: السبب، المشروعان، المخطط الزمني، الإجراء المقترح، الأزرار، ثم الدليل والمتابعة. */
+/** Alert details: reason, both projects, timeline, suggested action, buttons, then evidence and follow-up. */
 export function AlertDetail({ alert, actions, compact = false }: { alert: AlertView; actions: AlertActions; compact?: boolean }) {
   const { isAdmin, user } = useSession();
   const [note, setNote] = useState('');

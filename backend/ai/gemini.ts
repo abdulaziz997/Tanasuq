@@ -1,14 +1,14 @@
 /**
- * عميل Gemini على الخادم فقط (حزمة Google الرسمية @google/genai).
- * المفتاح يُقرأ من GEMINI_API_KEY في بيئة الخادم، ولا يُرسل إلى المتصفح أبدًا.
- * اسم النموذج من GEMINI_MODEL؛ إن تُرك فارغًا يُختار نموذج Flash متاح لهذا المفتاح من قائمة النماذج.
+ * Server-only Gemini client (Google's official @google/genai package).
+ * The key is read from GEMINI_API_KEY in the server environment and is never sent to the browser.
+ * The model name comes from GEMINI_MODEL; if empty, a Flash model available to the key is picked from the model list.
  */
 import { ApiError, GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { L } from '../../shared/i18n.js';
 
 export interface GeminiConfig {
   apiKey: string;
-  /** النموذج المحدد في .env، أو null للاختيار التلقائي */
+  /** The model set in .env, or null for automatic selection */
   model: string | null;
 }
 
@@ -18,13 +18,13 @@ export function geminiConfigFromEnv(env = process.env): GeminiConfig | null {
   return { apiKey, model: env.GEMINI_MODEL?.trim() || null };
 }
 
-/** خطأ مصنّف من Gemini: النوع يحدد رسالة الواجهة والانتقال إلى وضع العرض */
+/** Classified Gemini error: the kind determines the UI message and the fallback to demo mode */
 export class GeminiError extends Error {
   constructor(
     readonly kind: 'rate_limit' | 'unavailable' | 'timeout' | 'auth' | 'model' | 'bad_response' | 'network',
     message: string,
     readonly retryAfterMs: number | null = null,
-    /** رمز HTTP من Gemini إن وُجد (للتشخيص وتجربة بديل) */
+    /** HTTP status from Gemini, if any (for diagnostics and trying a fallback) */
     readonly httpStatus: number | null = null,
   ) {
     super(message);
@@ -38,7 +38,7 @@ export interface GeminiClient {
   generateJson(req: GenerateJsonRequest): Promise<{ text: string; model: string }>;
 }
 
-/** طلب رد JSON منظم. files: ملفات مرفقة (مثل PDF ممسوح) تُرسل من الخادم مباشرة إلى Gemini */
+/** Structured JSON request. files: attachments (such as a scanned PDF) sent directly from the server to Gemini */
 export interface GenerateJsonRequest {
   system: string;
   prompt: string;
@@ -46,11 +46,11 @@ export interface GenerateJsonRequest {
   timeoutMs: number;
   files?: { mimeType: string; data: Buffer }[];
   maxOutputTokens?: number;
-  /** تفكير منخفض لمهام النسخ والاستخراج: أسرع وأقل استهلاكًا لرموز الإخراج */
+  /** Low thinking for transcription and extraction tasks: faster and uses fewer output tokens */
   lowThinking?: boolean;
 }
 
-/** ترتيب نماذج Flash النصية: الأحدث أولًا، والمستقر قبل التجريبي، ودون lite/image/tts/live/omni */
+/** Orders text Flash models: newest first, stable before preview, excluding lite/image/tts/live/omni */
 export function rankFlashModels(names: string[]): string[] {
   const candidates = names
     .map((n) => n.replace(/^models\//, ''))
@@ -64,11 +64,11 @@ export function pickFlashModel(names: string[]): string | null {
   return rankFlashModels(names)[0] ?? null;
 }
 
-/** أقصى عدد نماذج تُجرّب في الطلب الواحد عند ضغط الخدمة (503) أو غياب النموذج */
+/** Maximum number of models tried per request when the service is overloaded (503) or a model is missing */
 const MAX_MODEL_TRIES = 3;
 
 function retryAfter(e: ApiError): number | null {
-  // رسالة 429 من Gemini قد تتضمن retryDelay مثل "37s"
+  // Gemini's 429 message may include a retryDelay such as "37s"
   const m = /retryDelay"?\s*:\s*"?(\d+(?:\.\d+)?)s/.exec(e.message);
   return m ? Math.ceil(Number(m[1]) * 1000) : null;
 }
@@ -89,7 +89,7 @@ export function classifyGeminiError(e: unknown): GeminiError {
 }
 
 export function createGeminiClient(config: GeminiConfig): GeminiClient {
-  // لا إعادة محاولة تلقائية داخل الحزمة: نتحكم في المحاولات والمهلة بأنفسنا
+  // No automatic retries inside the package: we control attempts and timeouts ourselves
   const ai = new GoogleGenAI({ apiKey: config.apiKey, httpOptions: { retryOptions: { attempts: 1 } } });
   let resolved: string | null = config.model;
   let ranked: string[] | null = null;
@@ -127,7 +127,7 @@ export function createGeminiClient(config: GeminiConfig): GeminiClient {
           responseJsonSchema: schema,
           temperature: 0.2,
           maxOutputTokens: req.maxOutputTokens ?? 4096,
-          // نماذج 2.5: إيقاف التفكير يقلل الزمن ويحفظ رموز الإخراج للرد نفسه؛ نماذج 3 فأحدث: مستوى منخفض عند الطلب
+          // 2.5 models: disabling thinking cuts latency and saves output tokens for the reply itself; 3 and later: low level on request
           ...(/2\.5/.test(model)
             ? { thinkingConfig: { thinkingBudget: 0 } }
             : req.lowThinking && /gemini-(?:[3-9]|\d{2,})/.test(model)
@@ -145,7 +145,7 @@ export function createGeminiClient(config: GeminiConfig): GeminiClient {
       return text;
     } catch (e) {
       const err = classifyGeminiError(e);
-      // سجل تشخيصي على الخادم فقط: النموذج ونوع الخطأ ورسالة Google المختصرة (لا تحتوي المفتاح)
+      // Server-only diagnostic log: the model, error kind and Google's short message (never contains the key)
       const detail = e instanceof ApiError ? ` ${e.status} ${String(e.message).replace(/\s+/g, ' ').slice(0, 160)}` : '';
       console.warn(`Gemini (${model}): ${err.kind}${detail}`);
       throw err;
@@ -173,7 +173,7 @@ export function createGeminiClient(config: GeminiConfig): GeminiClient {
       const tried = new Set<string>();
       let model = await this.resolveModel();
       let current = req;
-      // حد لكل محاولة حتى لا يستهلك نموذج بطيء المهلة كلها ويبقى وقت لنموذج بديل
+      // Per-attempt limit so a slow model cannot use up the whole timeout, leaving time for a fallback model
       const perAttempt = Math.max(30_000, Math.floor(req.timeoutMs / 2));
       for (;;) {
         tried.add(model);
@@ -181,13 +181,13 @@ export function createGeminiClient(config: GeminiConfig): GeminiClient {
         if (left < 2_000) throw new GeminiError('timeout', L('انتهت مهلة الاتصال بـGemini.', 'The Gemini request timed out.'));
         try {
           const text = await callModel(model, current, Math.min(left, perAttempt));
-          // نثبّت النموذج الذي نجح حتى لا نكرر تجربة نموذج مضغوط في كل طلب
+          // Stick with the model that succeeded to avoid retrying an overloaded one on every request
           if (model !== resolved) console.log(`مساعد التنسيق: انتقل إلى ${model} لأن ${resolved} غير متاح مؤقتًا.`);
           resolved = model;
           return { text, model };
         } catch (e) {
           const err = e as GeminiError;
-          // إن رفض النموذج إعداد التفكير نعيد المحاولة على النموذج نفسه دونه مرة واحدة
+          // If the model rejects the thinking config, retry the same model once without it
           if (err.httpStatus === 400 && current.lowThinking) {
             current = { ...current, lowThinking: false };
             tried.delete(model);

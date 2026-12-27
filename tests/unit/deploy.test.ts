@@ -31,7 +31,7 @@ describe('الدخول السريع بحسابي العرض', () => {
     expect((await user.demo('user')).body.user).toMatchObject({ role: 'user', agency_name: 'جهة المياه' });
     expect((await user.get('/accounts')).status).toBe(403);
     for (const bad of ['root', 'demo.admin', '__proto__', 'constructor']) expect((await client(app.base).demo(bad)).status, bad).toBe(404);
-    // CSRF ما زال مطلوبًا بعد الدخول السريع
+    // CSRF is still required after quick sign-in
     admin.setCsrf('');
     expect((await admin.post('/reset', { confirm: true })).status).toBe(403);
   });
@@ -49,7 +49,7 @@ describe('الدخول السريع بحسابي العرض', () => {
     expect((await c.post('/auth/password', { current_password: 'x', new_password: 'New-pass-1234' })).status).toBe(403);
     expect((await c.get('/accounts')).body.map((a: { username: string }) => a.username).sort()).toEqual(['demo.admin', 'demo.agency']);
     expect((await c.get('/audit')).body.filter((e: { entity_type: string }) => e.entity_type === 'user')).toEqual([]);
-    // المسؤول الحقيقي لا يتأثر
+    // The real admin is unaffected
     expect((await real.get('/accounts')).body.length).toBe(6);
     expect((await real.post('/accounts', { username: 'x.user', display_name: 'x', role: 'admin' })).status).toBe(201);
     expect((await real.post('/accounts', { username: 'demo.admin', display_name: 'x', role: 'admin' })).status).toBe(400);

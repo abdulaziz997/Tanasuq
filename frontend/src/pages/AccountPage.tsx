@@ -24,7 +24,7 @@ export function AccountPage() {
     setBusy(true);
     try {
       await api.changePassword(current, next);
-      // تغيير كلمة المرور يبطل كل الجلسات؛ نعيد المستخدم إلى الدخول
+      // Changing the password invalidates all sessions; send the user back to sign-in
       await logout().catch(() => undefined);
     } catch (err) {
       setError(errorText(err));

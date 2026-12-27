@@ -1,6 +1,6 @@
 import { daysText } from '../../../shared/i18n';
 
-/** النصوص العربية للواجهة (اللغة الافتراضية). مرتبة حسب أقسام الواجهة. */
+/** Arabic UI strings (default language), ordered by UI section. */
 export const ar = {
   brand: {
     name: 'تناسق',

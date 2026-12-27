@@ -45,8 +45,8 @@ export interface OpenResult {
 }
 
 /**
- * يفتح القاعدة: foreign_keys في كل اتصال، نسخة احتياطية متسقة قبل ترحيل قاعدة موجودة،
- * ثم migrations مرقمة. لا يعيد الزراعة ولا يعيد الضبط تلقائيًا.
+ * Opens the database: foreign_keys on every connection, a consistent backup before migrating an existing database,
+ * then numbered migrations. Never reseeds or resets automatically.
  */
 export async function openDatabase(dbPath: string, seed: SeedFiles): Promise<OpenResult> {
   if (dbPath !== ':memory:') mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -105,7 +105,7 @@ export function createRepository(db: Database.Database, seed: SeedFiles) {
     transaction: <T>(fn: () => T): T => db.transaction(fn)(),
 
     revision: () => (stmts.getRevision.get() as { v: number }).v,
-    /** يرفع رقم مراجعة البيانات؛ يُستدعى داخل transaction التعديل نفسه */
+    /** Increments the data revision; called inside the same transaction as the change */
     bumpRevision: () => {
       stmts.bumpRevision.run();
     },
@@ -126,7 +126,7 @@ export function createRepository(db: Database.Database, seed: SeedFiles) {
     listProjects: () => stmts.listProjects.all() as Project[],
     getProject: (id: string) => (stmts.getProject.get(id) as Project | undefined) ?? null,
 
-    /** يتحقق من حقول المشروع (دون الصلاحيات) ويعيد أخطاء الحقول */
+    /** Validates project fields (not permissions) and returns field errors */
     checkDraft(draft: ProjectDraft): Record<string, string> {
       const errors: Record<string, string> = { ...validateProjectFields(draft) };
       if (!errors.road_segment_id && !repo.segmentExists(draft.road_segment_id)) {
@@ -177,8 +177,8 @@ export function createRepository(db: Database.Database, seed: SeedFiles) {
     },
 
     /**
-     * يحلل CSV ويتحقق من كل الصفوف. resolveAgency يحدد الجهة لكل صف أو يرفضه
-     * (سياسة الجهة يحددها المستدعي). لا يكتب شيئًا.
+     * Parses CSV and validates every row. resolveAgency determines the agency of each row or rejects it
+     * (the caller decides the agency policy). Writes nothing.
      */
     parseImport(
       csv: string,
@@ -223,7 +223,7 @@ export function createRepository(db: Database.Database, seed: SeedFiles) {
       return { rows };
     },
 
-    /** يحذف كل المشاريع (والقيود معها) ويعيد مشاريع العرض الأصلية. */
+    /** Deletes all projects (and their constraints) and restores the original demo projects. */
     resetToDemo(): number {
       const seedRows = parseSeedProjects(seed.projectsCsv);
       return repo.transaction(() => {

@@ -17,12 +17,12 @@ test.describe('بلا AI وأعطال', () => {
     await expect(reply).toContainText('لديك 3 تنبيهات');
     await expect(reply.getByTestId('assistant-sources')).toContainText('P01');
 
-    // من التنبيه: «جرّب حلًا» ثم شرح البدائل المحسوبة
+    // From the alert: "Try a solution", then the explanation of the computed alternatives
     await page.goto('/#/alerts');
     await page.getByTestId('alert-card').filter({ hasText: 'تداخل المياه والإنارة' }).getByRole('button').first().click();
     await page.getByTestId('alert-detail').getByRole('button', { name: 'جرّب حلًا' }).click();
     const drawer = page.getByRole('dialog', { name: 'جرّب حلًا' });
-    await page.waitForTimeout(1600); // فاصل منع الطلبات المتكررة
+    await page.waitForTimeout(1600); // Throttling interval between repeated requests
     await drawer.getByRole('button', { name: 'اشرح البدائل وقارن بينها' }).click();
     const explained = drawer.getByTestId('options-explain').getByTestId('assistant-reply');
     await expect(explained).toContainText('أفضل بديل محسوب: نقل P02');
@@ -49,9 +49,9 @@ test.describe('بلا AI وأعطال', () => {
     await expect(page.getByTestId('result-count')).toHaveText('2 من 12 مشروع');
     await page.goForward();
     await expect(page.getByRole('heading', { level: 1, name: 'سفلتة الطريق' })).toBeVisible();
-    // لم تُعد الصفحة تحميلها كاملة
+    // The page did not fully reload
     expect(await page.evaluate(() => (window as unknown as { __spa?: number }).__spa)).toBe(marker);
-    // رابط مباشر لعدد التنبيهات
+    // Direct link to the alert count
     await page.goto('/#/alerts?project=P03');
     await expect(page.getByTestId('alert-card')).toHaveCount(1);
   });
@@ -61,7 +61,7 @@ test.describe('بلا AI وأعطال', () => {
     await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
     await login(page, 'admin');
     await expect(page.getByText('تعذّر تحميل الخلفية الآن')).toBeVisible();
-    // 6 خطوط قابلة للضغط + 3 دبابيس تنبيه
+    // 6 clickable lines + 3 alert pins
     await expect(page.locator('path.leaflet-interactive')).toHaveCount(6);
     await page.locator('path.leaflet-interactive').nth(5).click();
     await expect(page.getByTestId('detail-panel')).toContainText('مشاريع المقطع');
@@ -117,7 +117,7 @@ test.describe('التجاوب', () => {
         await page.screenshot({ path: `test-results/screens/${width}${p.replace(/[/?=]/g, '_')}.png`, fullPage: true });
       }
 
-      // لوحة البدائل: داخل حدود الشاشة، العنوان وزر الإغلاق ظاهران، والمحتوى يتمرر
+      // Alternatives panel: within the screen, title and close button visible, and content scrolls
       await page.goto('/#/alerts');
       await page.getByTestId('alert-card').first().getByRole('button').first().click();
       await page.getByTestId('alert-detail').getByRole('button', { name: 'جرّب حلًا' }).click();
@@ -141,16 +141,16 @@ test.describe('التجاوب', () => {
         await expect(page.getByRole('dialog', { name: 'القائمة' })).toBeVisible();
         await page.keyboard.press('Escape');
       } else {
-        // شريط الأيقونات المختصر مع وصف عند التركيز، وقابل للتوسيع
+        // Compact icon rail with a tooltip on focus, and expandable
         const link = page.getByRole('link', { name: 'المشاريع', exact: true }).first();
         await link.focus();
         const tip = link.getByRole('tooltip');
         await expect(tip).toHaveCSS('opacity', '1');
-        // الوصف يظهر داخل الشاشة (بجانب الشريط لا خارجها)
+        // The tooltip appears on screen (beside the rail, not off screen)
         const tb = (await tip.boundingBox())!;
         expect(tb.x).toBeGreaterThanOrEqual(0);
         expect(tb.x + tb.width).toBeLessThanOrEqual(width);
-        // غير مقصوص: العنصر الظاهر في منتصف الوصف هو الوصف نفسه
+        // Not clipped: the element at the tooltip's center is the tooltip itself
         const clipped = await tip.evaluate((el) => {
           const r = el.getBoundingClientRect();
           for (let p = el.parentElement; p; p = p.parentElement) {

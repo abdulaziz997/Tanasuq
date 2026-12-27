@@ -1,8 +1,8 @@
 import { T } from '../i18n';
 
 /**
- * رمز «تناسق»: عملان (بني ترابي وبرتقالي محروق) يلتقيان في عقدة تنسيق ثم يكملان مسارًا واحدًا.
- * دون مربع خلفية، فيلتصق بالاسم ككتلة واحدة. يُعكس في العربية ليتجه المسار نحو الاسم.
+ * Tanaseq mark: two works (earthy brown and burnt orange) meet at a coordination node, then continue as one path.
+ * No background square, so it reads as one unit with the name. Mirrored in Arabic so the path points towards the name.
  */
 export function BrandMark({ className = 'size-9', tone = 'light' }: { className?: string; tone?: 'light' | 'dark' }) {
   const ink = tone === 'light' ? '#3A2A20' : '#F7EEE2';
@@ -17,7 +17,7 @@ export function BrandMark({ className = 'size-9', tone = 'light' }: { className?
   );
 }
 
-/** الشعار الكامل: الرمز + اسم المنتج (تناسق / Tanaseq) + الوصف اختياريًا */
+/** Full logo: mark + product name (Arabic or Latin) + optional tagline */
 export function BrandLogo({
   size = 'md',
   tone = 'light',
@@ -27,7 +27,7 @@ export function BrandLogo({
   size?: 'md' | 'lg';
   tone?: 'light' | 'dark';
   tagline?: boolean;
-  /** إخفاء الوصف على الشاشات الصغيرة مثلًا */
+  /** Hides the tagline, e.g. on small screens */
   taglineClass?: string;
 }) {
   const lg = size === 'lg';

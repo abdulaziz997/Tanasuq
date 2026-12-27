@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** الوضع الفاتح هو الافتراضي؛ الداكن تبديل اختياري يُحفظ في متصفح المستخدم فقط. */
+/** Light mode is the default; dark is an optional toggle saved in the user's browser only. */
 export type Theme = 'light' | 'dark';
 const KEY = 'tanaseq-theme';
 const listeners = new Set<() => void>();
@@ -22,7 +22,7 @@ function apply(t: Theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#191816');
 }
 
-/** يُستدعى قبل أول رسم لتفادي وميض الوضع الخاطئ */
+/** Called before first paint to avoid a flash of the wrong theme */
 export function initTheme() {
   apply(current);
 }
@@ -32,7 +32,7 @@ export function setTheme(t: Theme) {
   try {
     localStorage.setItem(KEY, t);
   } catch {
-    /* التخزين غير متاح: يبقى الاختيار لهذه الجلسة فقط */
+    /* Storage unavailable: the choice lasts for this session only */
   }
   apply(t);
   for (const l of listeners) l();

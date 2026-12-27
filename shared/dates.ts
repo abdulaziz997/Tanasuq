@@ -2,8 +2,8 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 86_400_000;
 
 /**
- * يحوّل YYYY-MM-DD إلى رقم يوم (أيام منذ 1970-01-01 بتوقيت UTC).
- * يعيد null للتواريخ غير الموجودة مثل 2027-02-30 بدل التطبيع الصامت.
+ * Converts YYYY-MM-DD to a day number (days since 1970-01-01 UTC).
+ * Returns null for nonexistent dates such as 2027-02-30 instead of normalizing silently.
  */
 export function toDayNumber(value: string): number | null {
   const match = ISO_DATE.exec(value);
@@ -28,7 +28,7 @@ export function fromDayNumber(day: number): string {
   return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
-/** رقم يوم لتاريخ تم التحقق منه مسبقًا؛ يرمي خطأ إذا لم يكن صالحًا. */
+/** Day number of an already validated date; throws if it is invalid. */
 export function dayOf(value: string): number {
   const day = toDayNumber(value);
   if (day === null) throw new Error(`تاريخ غير صالح: ${value}`);

@@ -10,7 +10,7 @@ import { T } from '../i18n';
 
 export type Selection = { kind: 'alert'; alert: AlertView } | { kind: 'project'; project: VisibleProject } | { kind: 'segment'; segment: RoadSegment };
 
-/** رمز ولون دائري لنوع العمل (كما في المرجع): الطرق برتقالي محروق والمياه أخضر مزرق */
+/** Icon and circular color per work type (as in the reference): burnt orange for roads, teal for water */
 const WORK_ICON: Record<WorkType, { Icon: typeof Route; cls: string }> = {
   asphalt: { Icon: Route, cls: 'bg-accent text-white' },
   water: { Icon: Droplet, cls: 'bg-[#0F6E68] text-white' },
@@ -83,8 +83,8 @@ function AlertLink({ a, onClick }: { a: AlertView; onClick: () => void }) {
 }
 
 /**
- * لوحة التفاصيل فوق الخريطة. ترتيب التنبيه: العنوان والحالة، السبب، المشروعان، المخطط الزمني،
- * الإجراء المقترح، ثم الأزرار؛ والتفاصيل الثانوية في أقسام قابلة للفتح. لا تصغير للخط؛ اللوحة تتمرر.
+ * Details panel above the map. Alert order: title and status, reason, both projects, timeline,
+ * suggested action, then buttons; secondary details sit in collapsible sections. Text never shrinks; the panel scrolls.
  */
 export function MapDetailPanel({
   selection,
@@ -98,7 +98,7 @@ export function MapDetailPanel({
   onTrySolution,
 }: {
   selection: Selection;
-  /** حركة الخروج قبل إزالة اللوحة */
+  /** Exit animation before the panel is removed */
   closing?: boolean;
   projects: VisibleProject[];
   alerts: AlertView[];
@@ -110,10 +110,10 @@ export function MapDetailPanel({
 }) {
   const { isAdmin, user } = useSession();
   const titleRef = useRef<HTMLHeadingElement>(null);
-  // مفتاح المحتوى: اختيار تنبيه آخر يبدّل المحتوى بانتقال قصير دون إغلاق اللوحة
+  // Content key: selecting another alert swaps the content with a short animation without closing the panel
   const contentKey =
     selection.kind === 'alert' ? `a:${selection.alert.key}` : selection.kind === 'project' ? `p:${selection.project.project_id}` : `s:${selection.segment.road_segment_id}`;
-  // التركيز ينتقل إلى عنوان اللوحة عند فتحها أو تبديل محتواها حتى يقرأه قارئ الشاشة ويعمل Tab داخلها
+  // Focus moves to the panel title when it opens or its content changes, so screen readers announce it and Tab works inside it
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
   }, [contentKey]);
@@ -141,7 +141,7 @@ export function MapDetailPanel({
   let title: string;
   let badges: ReactNode;
   let content: ReactNode;
-  // الإجراءات مثبّتة أسفل اللوحة ولا تختفي مع التمرير
+  // Actions are pinned to the bottom of the panel and stay visible while scrolling
   let actions: ReactNode = null;
   if (selection.kind === 'alert') {
     const a = selection.alert;
@@ -346,7 +346,7 @@ export function MapDetailPanel({
       data-closing={closing || undefined}
       className="detail-panel pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-[var(--radius-xl)] border border-line bg-surface text-body shadow-lg max-lg:rounded-b-none max-lg:border-b-0"
     >
-      {/* مقبض الـ Bottom Sheet على الجوال */}
+      {/* Bottom sheet handle on mobile */}
       <span aria-hidden className="mx-auto mt-2 block h-1.5 w-11 shrink-0 rounded-full bg-line-strong lg:hidden" />
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 max-lg:pt-2">
         <div key={contentKey} className="detail-swap flex min-w-0 items-start gap-3">

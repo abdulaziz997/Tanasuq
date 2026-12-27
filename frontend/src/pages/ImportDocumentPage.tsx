@@ -66,7 +66,7 @@ function Source({ ev, onUse }: { ev: FieldEvidence<string> | undefined; onUse?: 
   );
 }
 
-/** صف مراجعة: الحقل ومصدره جنبًا إلى جنب على الكمبيوتر، وتحت بعض على الجوال */
+/** Review row: the field and its source side by side on desktop, stacked on mobile */
 function ReviewRow({
   label,
   error,
@@ -77,7 +77,7 @@ function ReviewRow({
   label: string;
   error?: string | undefined;
   ev?: FieldEvidence<string>;
-  /** يظهر زر «استخدم هذه القيمة» لقيمة تحتاج تأكيدًا وتصلح للحقل */
+  /** Shows the "Use this value" button for a value that needs confirmation and is valid for the field */
   onUse?: (() => void) | undefined;
   children: (id: string) => ReactNode;
 }) {
@@ -109,7 +109,7 @@ function nextProjectId(projects: VisibleProject[]): string {
 function initialEdits(d: DraftView, projects: VisibleProject[], agencyId: number | null): DraftEdits {
   if (d.edited) return d.edited;
   const f = d.extraction.fields;
-  // تُعبّأ تلقائيًا القيم التي وُجد مقتطفها في النص فقط؛ غير الواضح يبقى فارغًا ليكمله الموظف
+  // Only values whose quote was found in the text are filled automatically; unclear ones stay empty for the employee to complete
   const ok = (ev: FieldEvidence | undefined) => (ev?.status === 'found' ? (ev.value ?? '') : '');
   const excavation = ok(f.requires_excavation as FieldEvidence | undefined);
   return {
@@ -152,7 +152,7 @@ export function ImportDocumentPage() {
 function UploadStep({ aiEnabled, aiOff, aiMock, isAdmin }: { aiEnabled: boolean; aiOff: boolean; aiMock: boolean; isAdmin: boolean }) {
   const drafts = useLoad(() => api.drafts(), 'drafts');
   const [file, setFile] = useState<File | null>(null);
-  // المستند المرفوع: عند فشل التحليل يُعاد التحليل دون رفع الملف مرة أخرى
+  // The uploaded document: if analysis fails, it can be re-analyzed without uploading the file again
   const [uploaded, setUploaded] = useState<UploadedDocument | null>(null);
   const [stage, setStage] = useState<'idle' | 'uploading' | 'reading' | 'analyzing'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -179,7 +179,7 @@ function UploadStep({ aiEnabled, aiOff, aiMock, isAdmin }: { aiEnabled: boolean;
         doc = await api.uploadDocument(file);
         setUploaded(doc);
       }
-      // الخادم يقرأ الملف الممسوح ضوئيًا ثم يستخرج في الطلب نفسه
+      // The server runs OCR on a scanned file and then extracts, all in the same request
       setStage(doc.scanned ? 'reading' : 'analyzing');
       const draft = await api.analyzeDocument(doc.document_id);
       navigate('/projects/import-document', { draft: draft.draft_id });
@@ -286,11 +286,11 @@ function DraftForm({
   onDone: (projectId: string) => void;
 }) {
   const f = draft.extraction.fields;
-  // الجهة لا تُختار تلقائيًا إلا عند تطابق حرفي مع جهة موجودة ومقتطف موجود في النص
+  // The agency is preselected only on an exact match with an existing agency and a quote found in the text
   const matchedAgency = f.agency_candidate.status === 'found' ? (agencies.find((a) => a.name === f.agency_candidate.value?.trim())?.agency_id ?? null) : null;
   const ocr = draft.extraction.text_source === 'ocr';
   const excavationEv = f.requires_excavation as FieldEvidence | undefined;
-  /** زر «استخدم هذه القيمة» فقط لقيمة غير مؤكدة وصالحة للحقل */
+  /** "Use this value" button only for an unconfirmed value that is valid for the field */
   const usable = (ev: FieldEvidence | undefined, valid: (v: string) => boolean, k: keyof DraftEdits) =>
     ev && ev.status === 'needs_confirmation' && ev.value && valid(ev.value) && edits[k] !== ev.value ? () => set(k)(ev.value!) : undefined;
   const anyText = () => true;
@@ -347,7 +347,7 @@ function DraftForm({
     }
   }
 
-  // الحقول الإلزامية الناقصة: تُعرض قبل الحفظ، والخادم يرفض الحفظ بدونها
+  // Missing required fields: shown before saving, and the server refuses to save without them
   const missing = [
     !edits.project_id.trim() && T.doc.projectId,
     !edits.project_name.trim() && T.doc.projectName,

@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode, ty
 import { REVIEW_LABELS, type Priority, type ReviewStatus } from '../../../shared/types';
 import { dateLocale, T } from '../i18n';
 
-/* ---------- أزرار ---------- */
+/* ---------- Buttons ---------- */
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'danger-solid';
 const variants: Record<Variant, string> = {
   primary: 'bg-action text-white shadow-[0_6px_14px_-8px_rgb(208_66_8/0.8)] hover:bg-action-strong disabled:bg-muted/50 disabled:shadow-none',
@@ -36,7 +36,7 @@ export function Button({
   );
 }
 
-/* ---------- شارات ---------- */
+/* ---------- Badges ---------- */
 export type SegmentStatus = Priority | 'clear';
 
 const statusStyle: Record<SegmentStatus, { cls: string; Icon: typeof TriangleAlert }> = {
@@ -71,7 +71,7 @@ export function ReviewBadge({ status }: { status: ReviewStatus }) {
   );
 }
 
-/* ---------- نص لاتيني معزول ---------- */
+/* ---------- Isolated Latin text ---------- */
 export function Ltr({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <bdi dir="ltr" className={`ltr ${className}`}>
@@ -80,16 +80,16 @@ export function Ltr({ children, className = '' }: { children: ReactNode; classNa
   );
 }
 
-// تواريخ ISO ومعرّفات لاتينية مثل P01 وS02 وSC-1A2B3C4D
+// ISO dates and Latin IDs such as P01, S02 and SC-1A2B3C4D
 const LTR_TOKEN = /(\d{4}-\d{2}-\d{2}|\bSC-[A-F0-9]{8}\b|\b[A-Z][A-Z0-9_]*\d+\b)/g;
 
-/** نص عربي يعزل التواريخ والمعرّفات داخله حتى لا ينقلب ترتيبها. */
+/** Arabic text that isolates the dates and IDs inside it so their order is not reversed. */
 export function BidiText({ text }: { text: string }) {
   const parts = text.split(LTR_TOKEN);
   return <>{parts.map((part, i) => (i % 2 === 1 ? <Ltr key={i}>{part}</Ltr> : part))}</>;
 }
 
-/* ---------- حقول ---------- */
+/* ---------- Fields ---------- */
 export function Field({
   label,
   error,
@@ -154,7 +154,7 @@ export function FilterSelect({
   );
 }
 
-/* ---------- رسائل الحالة ---------- */
+/* ---------- Status messages ---------- */
 export function Notice({ kind, children, action }: { kind: 'error' | 'success' | 'info' | 'warning'; children: ReactNode; action?: ReactNode }) {
   const styles = {
     error: 'border-high/30 bg-high-bg text-high',
@@ -181,7 +181,7 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   );
 }
 
-/** هيكل تحميل (Skeleton): أسطر هادئة بدل نص «جارٍ التحميل»، والنص متاح لقارئ الشاشة */
+/** Skeleton loader: quiet lines instead of a "Loading" text, which stays available to screen readers */
 export function LoadingBlock({ label = T.common.loading, className = 'h-40' }: { label?: string; className?: string }) {
   return (
     <div role="status" aria-label={label} className={`flex flex-col gap-3 overflow-hidden rounded-[var(--radius-lg)] border border-line bg-surface p-5 ${className}`}>
@@ -194,7 +194,7 @@ export function LoadingBlock({ label = T.common.loading, className = 'h-40' }: {
   );
 }
 
-/** صفوف Skeleton لجدول أثناء التحميل */
+/** Skeleton rows for a loading table */
 export function SkeletonRows({ rows = 6, label = T.common.loading }: { rows?: number; label?: string }) {
   return (
     <div role="status" aria-label={label} className="overflow-hidden rounded-[var(--radius-lg)] border border-line bg-surface">
@@ -212,7 +212,7 @@ export function SkeletonRows({ rows = 6, label = T.common.loading }: { rows?: nu
   );
 }
 
-/* ---------- حوار وأدراج: Escape يغلق ويعيد التركيز لزر الفتح ---------- */
+/* ---------- Dialogs and drawers: Escape closes and returns focus to the opening button ---------- */
 export function Dialog({
   open,
   onClose,
@@ -232,7 +232,7 @@ export function Dialog({
   wide?: boolean;
   drawer?: boolean;
   description?: ReactNode;
-  /** يُستدعى قبل الإغلاق (Escape أو زر الإغلاق)؛ false يلغي الإغلاق (تعديلات غير محفوظة) */
+  /** Called before closing (Escape or the close button); false cancels closing (unsaved changes) */
   canClose?: () => boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -294,7 +294,7 @@ export function Dialog({
   );
 }
 
-/** يغلق أقرب حوار مفتوح (لزر «إلغاء» داخله) */
+/** Closes the nearest open dialog (for a "Cancel" button inside it) */
 export function closeDialogFrom(el: HTMLElement) {
   el.closest('dialog')?.close();
 }

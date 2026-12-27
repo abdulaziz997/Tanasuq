@@ -12,14 +12,14 @@ import { CLIENT_DIST, DATA_DIR, PROJECT_ROOT } from './paths.js';
 
 loadEnvFile();
 
-// محليًا: هذا الجهاز فقط. في النشر العام (TANASEQ_PUBLIC=1): كل العناوين والمنفذ PORT الذي تحدده Railway
+// Locally: this device only. In public deployment (TANASEQ_PUBLIC=1): all addresses and the PORT set by Railway
 const publicMode = isPublicMode();
 const demo = isDemoMode();
 const HOST = publicMode ? '0.0.0.0' : '127.0.0.1';
-// محليًا متغير خاص بالمشروع حتى لا يتعارض مع PORT العام الذي تضبطه أدوات أخرى
+// Locally, a project-specific variable avoids clashing with a generic PORT set by other tools
 const PORT = Number(process.env.TANASEQ_PORT ?? (publicMode ? process.env.PORT : undefined) ?? 3001);
 
-// TANASEQ_DB يُستخدم في الاختبارات فقط لقاعدة معزولة عن بيانات العرض
+// TANASEQ_DB is used in tests only, for a database isolated from the demo data
 const { dbPath, privateDir } = storagePaths();
 if (process.env.TANASEQ_FRESH_DB === '1' && process.env.TANASEQ_DB) {
   for (const suffix of ['', '-wal', '-shm']) rmSync(dbPath + suffix, { force: true });
@@ -30,11 +30,11 @@ const { db, backupPath, applied } = await openDatabase(dbPath, seed);
 if (backupPath) console.log(`نسخة احتياطية قبل الترحيل: ${path.relative(PROJECT_ROOT, backupPath)}`);
 if (applied.length) console.log(`طُبّقت migrations: ${applied.join('، ')}`);
 
-// Gemini من الخادم فقط: مساعد التنسيق وتحليل المستندات. دون مفتاح: وضع العرض، والتحليل غير متاح
-// النسخة العامة لا تنشئ عميل Gemini أصلًا، حتى لو وُجد المفتاح، فلا طلبات ولا تكلفة
+// Gemini from the server only: coordination assistant and document analysis. Without a key: demo mode, and analysis is unavailable
+// The public version never creates a Gemini client, even if the key exists, so there are no requests or costs
 const geminiConfig = publicMode ? null : geminiConfigFromEnv();
 const gemini = geminiConfig ? createGeminiClient(geminiConfig) : null;
-// مزوّد الاختبار الوهمي لتحليل المستندات لا يعمل إلا بطلب صريح (اختبارات المتصفح)، وتَسِمه الواجهة
+// The mock test provider for document analysis runs only on explicit request (browser tests) and is labelled in the UI
 const mock = process.env.TANASEQ_AI_MOCK === '1' ? createMockExtractor() : null;
 const documentAi = mock ?? (gemini ? geminiExtractor(gemini) : null);
 

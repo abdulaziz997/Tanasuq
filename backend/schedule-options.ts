@@ -15,7 +15,7 @@ const relatedOverlap = (cs: Conflict[], id: string) =>
   cs.filter((c) => involves(c, id) && c.overlap_days !== null).reduce((sum, c) => sum + (c.overlap_days ?? 0), 0);
 
 /**
- * يحسب أثر تغيير موعد مشروع واحد على كل المشاريع (لا المرئية فقط). لا يكتب شيئًا.
+ * Computes the impact of rescheduling one project on all projects (not only the visible ones). Writes nothing.
  */
 export function computeChange(
   projects: readonly ProjectSummary[],
@@ -39,7 +39,7 @@ export function computeChange(
   const afterProjects = projects.map((p) => (p.project_id === projectId ? after : p));
   const windowExits = removed.filter((c) => c.rule === 'REWORK_RISK' && stillAsphaltThenDig(afterProjects, c));
   const highBefore = relatedHigh(before, projectId);
-  // خروج التنبيه من نافذة 90 يومًا لا يُحتسب حلًا: المشكلة باقية
+  // An alert leaving the 90-day window does not count as resolved: the problem remains
   const highAfter = relatedHigh(afterConflicts, projectId) + windowExits.filter((c) => involves(c, projectId)).length;
   const overlapBefore = relatedOverlap(before, projectId);
   const overlapAfter = relatedOverlap(afterConflicts, projectId);
@@ -68,7 +68,7 @@ export function computeChange(
   };
 }
 
-/** هل بقي ترتيب «سفلتة ثم حفر» بين طرفي تنبيه إعادة الحفر رغم اختفائه؟ */
+/** Does the "asphalt, then excavation" order remain between the two sides of a rework alert even though the alert disappeared? */
 function stillAsphaltThenDig(projects: readonly ProjectSummary[], c: Conflict): boolean {
   const [a, b] = c.project_ids.map((id) => projects.find((p) => p.project_id === id));
   if (!a || !b || a.road_segment_id !== b.road_segment_id) return false;
@@ -99,7 +99,7 @@ function classify(
   return { outcome: 'none', label: L('لا يحقق تحسنًا ضمن القيود', 'No improvement within the constraints') };
 }
 
-/** هل يزيد التغيير شدة تنبيه عالٍ مستمر؟ (أيام تداخل أكثر أو فاصل أقصر بعد السفلتة) */
+/** Does the change make a persisting high alert worse? (More overlap days, or a shorter gap after asphalting) */
 function worsensPersisting(change: ChangeCore): boolean {
   return change.persisting.some(({ before, after }) => {
     if (after.priority !== 'high') return false;
@@ -110,9 +110,9 @@ function worsensPersisting(change: ChangeCore): boolean {
 }
 
 /**
- * بدائل حتمية: تأخير مشروع واحد بين 1 وmaxDelay يومًا مع ثبات المدة.
- * تُستبعد البدائل المخالفة للقيود أو التي تُنشئ تنبيهًا عاليًا جديدًا أو تزيد شدة تنبيه.
- * الترتيب: أقل تنبيهات عالية متعلقة، ثم أقل أيام تداخل، ثم أقل تأخير. حتى 3 بدائل متميزة.
+ * Deterministic alternatives: delay one project by 1 to maxDelay days while keeping its duration.
+ * Excludes alternatives that violate constraints, create a new high alert or make an existing one worse.
+ * Order: fewest related high alerts, then fewest overlap days, then shortest delay. Up to 3 distinct alternatives.
  */
 export function findScheduleOptions(
   projects: readonly ProjectSummary[],
@@ -161,7 +161,7 @@ export function findScheduleOptions(
     candidates.push(change);
   }
 
-  // بدائل متميزة: نتيجة مختلفة (مجموعة التنبيهات بعد التغيير)، ونحتفظ بأقل تأخير لكل نتيجة
+  // Distinct alternatives: a different outcome (the set of alerts after the change), keeping the shortest delay for each outcome
   const byOutcome = new Map<string, ChangeCore>();
   for (const c of candidates) {
     const outcome = [

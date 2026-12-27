@@ -6,7 +6,7 @@ import { LanguageToggle } from '../components/Shell';
 import { Button, Field, inputClass, Notice } from '../components/ui';
 import { T } from '../i18n';
 
-/** رسمة مسارات مترابطة تتوسع من رمز الشعار؛ تعبيرية وليست خريطة حقيقية */
+/** Connected paths drawing that expands from the logo mark; expressive, not a real map */
 function RoutesIllustration() {
   return (
     <svg viewBox="0 0 360 240" className="h-auto w-full max-w-[420px]" aria-hidden fill="none">
@@ -33,7 +33,7 @@ export function LoginPage({ onSignedIn, initialError }: { onSignedIn: () => Prom
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [busy, setBusy] = useState<'form' | 'admin' | 'user' | null>(null);
-  // null حتى يرد الخادم: هل الدخول السريع مفعّل؟
+  // null until the server responds: is quick sign-in enabled?
   const [demo, setDemo] = useState<boolean | null>(null);
   useEffect(() => {
     let active = true;

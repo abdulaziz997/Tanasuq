@@ -5,9 +5,9 @@ import { AttributionControl, MapContainer, Marker, Polyline, TileLayer, Tooltip,
 import type { AlertView, RoadSegment } from '../../../shared/types';
 import { T } from '../i18n';
 
-/** idle: لا أعمال نشطة على المقطع في اليوم المختار من الشريط الزمني */
+/** idle: no active works on the segment on the day selected in the timeline */
 export type MapStatus = 'high' | 'medium' | 'clear' | 'idle';
-/** مرحلة الأعمال على المقطع في اليوم المرجعي: قائمة (خط متصل) أو مخططة لاحقًا (خط متقطع) */
+/** Phase of works on the segment on the reference day: ongoing (solid line) or planned (dashed line) */
 export type MapPhase = 'active' | 'planned' | 'none';
 export interface SegmentSummary {
   segment: RoadSegment;
@@ -15,11 +15,11 @@ export interface SegmentSummary {
   status: MapStatus;
   alertCount: number;
   phase?: MapPhase;
-  /** خارج الفلتر الحالي: يبقى ظاهرًا بوضوح منخفض */
+  /** Outside the current filter: stays visible at low opacity */
   muted?: boolean;
 }
 
-/** ألوان الخطوط على الخلفية الفاتحة: أحمر للتعارض العالي، برتقالي كهرماني لفرص التنسيق، أخضر للآمن */
+/** Line colors on the light background: red for high conflicts, amber for coordination opportunities, green for safe */
 export const LINE_COLORS = { high: '#D3312B', medium: '#D58A00', clear: '#087A59', idle: '#9A9184' } as const;
 const phaseText = (p: MapPhase) => ({ active: T.map.phaseActive, planned: T.map.phasePlanned, none: T.map.phaseNone })[p];
 const DEFAULT_PADDING: FitPadding = { topLeft: [28, 28], bottomRight: [28, 28] };
@@ -30,7 +30,7 @@ const toPoints = (g: string): LatLngTuple[] => {
     [c!, d!],
   ];
 };
-/** يعيد حساب حجم الخريطة عند تغيّر إطارها (مثل توسيع الشريط الجانبي) دون انتظار تغيير حجم النافذة */
+/** Recalculates the map size when its wrapper changes (e.g. sidebar expansion) without waiting for the window size to change */
 function AutoResize() {
   const map = useMap();
   useEffect(() => {
@@ -42,7 +42,7 @@ function AutoResize() {
   return null;
 }
 
-/** نقرة على خلفية الخريطة (لا على مسار أو علامة): تُغلق لوحة التفاصيل */
+/** A click on the map background (not on a path or marker) closes the details panel */
 function BackgroundClick({ onClick }: { onClick: () => void }) {
   useMapEvents({ click: onClick });
   return null;
@@ -51,7 +51,7 @@ function BackgroundClick({ onClick }: { onClick: () => void }) {
 const statusText = (s: MapStatus) => ({ high: T.map.statusHigh, medium: T.map.statusMedium, clear: T.map.statusClear, idle: T.map.statusIdle })[s];
 
 export interface FitPadding {
-  /** حشوة الحواف [يسار/أعلى] و[يمين/أسفل] بإحداثيات الخريطة (LTR) لترك مساحة للوحات */
+  /** Edge padding [left/top] and [right/bottom] in map coordinates (LTR), leaving room for the panels */
   topLeft: [number, number];
   bottomRight: [number, number];
 }
@@ -67,18 +67,18 @@ function FitTo({ bounds, padding }: { bounds: LatLngBoundsExpression; padding: F
     if (first || reduce) map.fitBounds(bounds, { ...opts, animate: false });
     else map.flyToBounds(bounds, { ...opts, duration: 0.55, easeLinearity: 0.35 });
     return () => {
-      // إيقاف أي حركة جارية عند التنقل؛ قد تكون الخريطة أُزيلت فعلًا
+      // Stop any running animation on navigation; the map may already be removed
       try {
         map.stop();
       } catch {
-        /* أُزيلت */
+        /* Already removed */
       }
     };
   }, [map, bounds, padding]);
   return null;
 }
 
-// رمز تحذير مثلث للتعارض العالي، ورمز التقاء مسارين لفرصة التنسيق (الشكل لا اللون وحده)
+// Warning triangle for high conflicts, merging paths icon for coordination opportunities (shape, not color alone)
 const PIN_GLYPH = {
   high: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.5"/><path d="M12 17.5h.01"/></svg>',
   medium: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h5c3 0 3 6 6 6h5"/><path d="M4 18h5c3 0 3-6 6-6"/><path d="m17 9 3 3-3 3"/></svg>',
@@ -92,8 +92,8 @@ const pinIcon = (priority: 'high' | 'medium', selected: boolean, dimmed: boolean
   });
 
 /**
- * خريطة العرض: خط تقريبي مستقيم بين بداية المقطع ونهايته (لا يمثل مسار الشارع الفعلي).
- * الكشف يعتمد على تطابق معرّف المقطع، لا على الهندسة.
+ * Display map: an approximate straight line between the segment's start and end (not the actual street path).
+ * Detection relies on matching segment IDs, not on geometry.
  */
 function SegmentMap({
   summaries,
@@ -118,18 +118,18 @@ function SegmentMap({
   highlighted?: string | null;
   onSelect: (id: string) => void;
   onSelectAlert?: (key: string, segmentId: string) => void;
-  /** خريطة مساحة العمل الكاملة: تكبير بعجلة الفأرة ودون إطار */
+  /** Full workspace map: mouse-wheel zoom and no frame */
   workspace?: boolean;
   zoomPosition?: 'topleft' | 'topright' | 'bottomleft' | 'bottomright';
   className?: string;
   fitPadding?: FitPadding;
-  /** مقاطع الفلتر الحالي: الخريطة تنتقل إليها إن لم يكن هناك تحديد */
+  /** Segments in the current filter: the map moves to them when nothing is selected */
   fitIds?: string[] | null;
   onBackgroundClick?: () => void;
   attributionPosition?: 'bottomleft' | 'bottomright';
 }) {
   const [tilesFailed, setTilesFailed] = useState(false);
-  // الحدود تعتمد على الهندسة فقط: تغيّر التاريخ أو الحالات لا يحرّك الخريطة
+  // Bounds depend on geometry only: date or status changes do not move the map
   const geom = (s: RoadSegment) => `${s.start_lat},${s.start_lon},${s.end_lat},${s.end_lon}`;
   const allKey = summaries.map(({ segment }) => geom(segment)).join(';');
   const all = useMemo<LatLngBoundsExpression>(() => {
@@ -150,7 +150,7 @@ function SegmentMap({
     [focusKey, fitKey, all],
   );
   const segById = useMemo(() => new Map(summaries.map((s) => [s.segment.road_segment_id, s.segment])), [summaries]);
-  // دبوس واحد لكل مقطع فيه تنبيه (أعلى أولوية)، في منتصف الخط التقريبي
+  // One pin per segment with an alert (highest priority), at the midpoint of the approximate line
   const pins = useMemo(() => {
     const bySeg = new Map<string, AlertView>();
     for (const a of alerts) {
@@ -165,10 +165,10 @@ function SegmentMap({
 
   return (
     <div className="relative h-full">
-      {/* Leaflet يبقى LTR هندسيًا؛ لا نقلب الخريطة */}
+      {/* Leaflet stays geometrically LTR; the map is never mirrored */}
       <div dir="ltr" className={`overflow-hidden ${workspace ? '' : 'rounded-[var(--radius-lg)] border border-line'} bg-canvas-2 ${className}`}>
         <MapContainer bounds={all} scrollWheelZoom={workspace} className={`map-tiles h-full w-full ${workspace ? 'map-workspace' : ''}`} zoomControl={false} attributionControl={false}>
-          {/* في مساحة العمل: حقوق الخريطة أسفل اليسار تحت الشريط الزمني، بعيدًا عن الطبقة اليمنى */}
+          {/* In the workspace: map attribution at the bottom left below the timeline, away from the right layer */}
           <AttributionControl position={attributionPosition ?? 'bottomright'} prefix='<a href="https://leafletjs.com">Leaflet</a>' />
           <ZoomControl key={zoomPosition} position={zoomPosition} zoomInTitle={T.map.zoomIn} zoomOutTitle={T.map.zoomOut} />
           <FitTo bounds={focus} padding={fitPadding} />
@@ -195,7 +195,7 @@ function SegmentMap({
                 key={`${s.road_segment_id}-${isSel || isHi}-${dim}-${status}`}
                 positions={pos}
                 bubblingMouseEvents={false}
-                // هالة عريضة شفافة: منطقة نقر واسعة وإبراز للمقطع المحدد
+                // Wide transparent halo: a large click area and a highlight for the selected segment
                 pathOptions={{ color, weight: isSel || isHi ? 34 : 24, opacity: dim ? 0.04 : isSel || isHi ? 0.3 : 0.16, lineCap: 'round' }}
                 eventHandlers={{ click: () => onSelect(s.road_segment_id) }}
               >
@@ -222,14 +222,14 @@ function SegmentMap({
             const w = isSel ? 10 : 8;
             const dash = phase === 'planned' ? '16 10' : undefined;
             return [
-              // حافة فاتحة تفصل الخط عن الشوارع تحته
+              // Light casing that separates the line from the streets beneath it
               <Polyline
                 key={`case-${s.road_segment_id}-${isSel}-${dim}-${phase}-${status}`}
                 positions={pos}
                 interactive={false}
                 pathOptions={{ color: isSel ? '#191715' : '#FFFAF0', weight: w + 4, opacity: dim ? 0.18 : 0.95, lineCap: phase === 'planned' ? 'butt' : 'round', ...(dash ? { dashArray: dash } : {}) }}
               />,
-              // خط سميك: متصل للأعمال القائمة ومتقطع للمخططة
+              // Thick line: solid for ongoing works, dashed for planned ones
               <Polyline
                 key={`core-${s.road_segment_id}-${isSel}-${dim}-${phase}-${status}`}
                 positions={pos}

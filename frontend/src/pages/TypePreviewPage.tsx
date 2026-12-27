@@ -4,7 +4,7 @@ import { probeFont } from '../fontProbe';
 import { href } from '../router';
 import { T } from '../i18n';
 
-/** نص يعرض تحته الخط الذي رسمه المتصفح فعليًا */
+/** Text with the font the browser actually rendered shown below it */
 function Probe({ className, style, expected, children }: { className: string; style?: CSSProperties; expected: string; children: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [actual, setActual] = useState<string | null>(null);
@@ -36,7 +36,7 @@ const SAMPLES: [string, string][] = [
   ['text-[14px]', 'حفر: نعم — المقطع 1 (S01)'],
 ];
 
-/** مقارنة الخط المعتمد (ثمانية سيرف ديسبلاي) بثمانية سانس السابق، مع التحقق من الخط المعروض فعليًا. */
+/** Compares the adopted font (Thmanyah Serif Display) with the previous Thmanyah Sans, verifying the font actually rendered. */
 export function TypePreviewPage() {
   return (
     <div className="flex max-w-5xl flex-col gap-5">

@@ -17,10 +17,10 @@ declare module 'express-session' {
   }
 }
 
-/** الحساب الحالي كما يُحمّل من القاعدة في كل طلب محمي */
+/** The current account as loaded from the database on every protected request */
 export interface Actor extends CurrentUser {
   session_epoch: number;
-  /** مفتاح حدود الذكاء الاصطناعي: لكل جلسة في حسابي العرض المشتركين */
+  /** AI rate-limit key: per session for the shared demo accounts */
   limit_key?: string;
 }
 
@@ -30,7 +30,7 @@ declare module 'express-serve-static-core' {
   }
 }
 
-/** مخزن جلسات SQLite متوافق مع express-session (جدول sessions في القاعدة نفسها). */
+/** SQLite session store compatible with express-session (sessions table in the same database). */
 export class SqliteSessionStore extends session.Store {
   private stmts;
   constructor(db: Database.Database) {
@@ -90,14 +90,14 @@ export function sessionMiddleware(db: Database.Database, secret: string, secure 
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      // secure=true يتطلب HTTPS؛ محليًا عبر HTTP يبقى false حتى لا يفشل الدخول
+      // secure=true requires HTTPS; it stays false for local HTTP so sign-in does not fail
       secure,
       maxAge: SESSION_MAX_AGE_MS,
     },
   });
 }
 
-/* ---------------- كلمات المرور ---------------- */
+/* ---------------- Passwords ---------------- */
 
 export const hashPassword = (plain: string) => bcrypt.hash(plain, BCRYPT_COST);
 export const verifyPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
@@ -109,7 +109,7 @@ export function validateNewPassword(pw: unknown): string | null {
   return null;
 }
 
-/** كلمة مرور عشوائية للحسابات التجريبية (تُعرض مرة واحدة فقط) */
+/** Random password for demo accounts (shown only once) */
 export function generatePassword(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   const bytes = randomBytes(14);
@@ -118,9 +118,9 @@ export function generatePassword(): string {
   return out.slice(0, 7) + '-' + out.slice(7);
 }
 
-/* ---------------- الحسابات ---------------- */
+/* ---------------- Accounts ---------------- */
 
-/** أسماء محجوزة لحسابي العرض العام (انظر deploy.ts) */
+/** Names reserved for the public demo accounts (see deploy.ts) */
 export const isDemoUsername = (username: string) => /^demo\.(admin|agency)$/i.test(username);
 
 const USER_SELECT = `SELECT u.user_id, u.username, u.display_name, u.role, u.agency_id, a.name AS agency_name,
@@ -197,7 +197,7 @@ export function createAccounts(db: Database.Database) {
 
 export type Accounts = ReturnType<typeof createAccounts>;
 
-/* ---------------- محدد محاولات الدخول ---------------- */
+/* ---------------- Sign-in attempt limiter ---------------- */
 
 export function createLoginLimiter({ max = 5, windowMs = 15 * 60 * 1000 } = {}) {
   const attempts = new Map<string, { count: number; first: number }>();
@@ -224,9 +224,9 @@ export function createLoginLimiter({ max = 5, windowMs = 15 * 60 * 1000 } = {}) 
   };
 }
 
-/* ---------------- الوسائط ---------------- */
+/* ---------------- Middleware ---------------- */
 
-/** يحمّل الحساب من القاعدة في كل طلب محمي؛ الجلسة لا تحمل الدور أو الجهة. */
+/** Loads the account from the database on every protected request; the session does not carry the role or agency. */
 export function requireAuth(accounts: Accounts) {
   return (req: Request, res: Response, next: NextFunction) => {
     const userId = req.session?.userId;
@@ -257,8 +257,8 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * حماية CSRF بنمط synchronizer token: الطلبات المعدِّلة تحتاج ترويسة X-CSRF-Token
- * تطابق الرمز المخزن في الجلسة.
+ * CSRF protection using the synchronizer token pattern: mutating requests need an X-CSRF-Token header
+ * matching the token stored in the session.
  */
 export function csrfProtection(req: Request, res: Response, next: NextFunction) {
   if (SAFE_METHODS.has(req.method)) return next();

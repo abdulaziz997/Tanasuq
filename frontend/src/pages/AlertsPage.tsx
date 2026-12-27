@@ -56,7 +56,7 @@ export function AlertsPage() {
       (!q || `${a.title} ${a.project_ids.join(' ')} ${a.projects.map((p) => `${p.project_name} ${p.agency}`).join(' ')}`.toLowerCase().includes(q)),
   );
   const filtered = Boolean(rule || status || segment || project || q);
-  // على الشاشات الكبيرة يبقى تنبيه معروضًا دائمًا (الأول إن لم يُختر شيء) بدل مساحة فارغة
+  // On large screens an alert is always displayed (the first if none is selected) instead of an empty area
   const selectedKey = visible.some((a) => a.key === focusKey) ? focusKey : desktop ? (visible[0]?.key ?? null) : null;
   const selected = visible.find((a) => a.key === selectedKey) ?? null;
   const onSelect = useCallback((key: string) => setKey(!desktop && key === focusKey ? '' : key), [desktop, focusKey, setKey]);

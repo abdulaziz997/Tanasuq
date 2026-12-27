@@ -18,16 +18,16 @@ test('المسؤول: مؤشرات، خريطة مرتبطة، قيود، بدي
 
   await expect(page.getByText('بيانات تجريبية')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/screens/admin-map-1440.png' });
-  // الضغط على تنبيه في «تحتاج مراجعتك» يحدد موقعه ويفتح تفاصيله
+  // Clicking an alert under "Needs your review" locates it and opens its details
   const queue = page.getByTestId('review-queue-card');
   await expect(queue).toHaveAttribute('data-open', 'true');
   await page.getByTestId('review-queue').getByRole('button').filter({ hasText: 'تداخل المياه والإنارة' }).click();
   await expect(page).toHaveURL(/key=P01%7CP02%7CSIMULTANEOUS|key=P01\|P02\|SIMULTANEOUS/);
   const panel = page.getByTestId('detail-panel');
-  // على سطح المكتب تبقى القائمة مفتوحة والبطاقة المختارة محددة (اللوحة على اليسار والقائمة على اليمين)
+  // On desktop the list stays open and the chosen card stays selected (panel on the left, list on the right)
   await expect(queue).toHaveAttribute('data-open', 'true');
   await expect(page.getByTestId('review-queue').getByRole('button', { name: /تداخل المياه والإنارة/ })).toHaveAttribute('aria-pressed', 'true');
-  // ترتيب اللوحة: السبب، المشروعان، المخطط، الإجراء المقترح
+  // Panel order: reason, both projects, timeline, suggested action
   const order = await panel.locator('h3').allTextContents();
   expect(order.slice(0, 4)).toEqual(['سبب التعارض', 'المشروعان المتعارضان', 'المخطط الزمني', 'الإجراء المقترح']);
   await expect(panel).toContainText('تداخل المياه والإنارة لمدة 6 أيام');
@@ -35,17 +35,17 @@ test('المسؤول: مؤشرات، خريطة مرتبطة، قيود، بدي
   await expect(panel).toContainText('الإجراء المقترح');
   await expect(panel.getByTestId('timeline')).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/admin-map-alert-1440.png' });
-  // اختيار مشروع من اللوحة يبرز مقطعه وتنبيهاته
+  // Selecting a project from the panel highlights its segment and alerts
   await panel.getByRole('button', { name: /P02 صيانة إنارة الطريق/ }).click();
   await expect(page).toHaveURL(/project=P02/);
   await expect(panel).toContainText('تنبيهات المشروع (1)');
-  // الإغلاق
+  // Closing
   await panel.getByRole('button', { name: 'إغلاق لوحة التفاصيل' }).click();
   await expect(panel).toHaveCount(0);
-  // الإغلاق يبقي القائمة كما هي (مفتوحة)
+  // Closing leaves the list as is (open)
   await expect(queue).toHaveAttribute('data-open', 'true');
 
-  // قيود مؤكدة من صفحة المشروع: P01 ثابت، P02 ينتهي قبل 31 يناير
+  // Confirmed constraints from the project page: P01 is fixed, P02 ends before January 31
   for (const [id, type, date] of [
     ['P01', 'موعد ثابت', null],
     ['P02', 'ينتهي في موعد أقصاه', '2027-01-31'],
@@ -61,7 +61,7 @@ test('المسؤول: مؤشرات، خريطة مرتبطة، قيود، بدي
   }
   await page.screenshot({ path: 'test-results/screens/admin-project-page-1440.png', fullPage: true });
 
-  // التنبيه ← جرّب حلًا بسياق التنبيه
+  // Alert → "Try a solution" with the alert's context
   await nav(page, 'التنبيهات').click();
   const card = page.getByTestId('alert-card').filter({ hasText: 'تداخل المياه والإنارة لمدة 6 أيام' });
   await card.getByRole('button').first().click();
@@ -73,13 +73,13 @@ test('المسؤول: مؤشرات، خريطة مرتبطة، قيود، بدي
   await expect(drawer.getByTestId('options-context')).toContainText('تداخل المياه والإنارة');
   const options = drawer.getByTestId('schedule-change');
   await expect(options.first()).toBeVisible();
-  // تصنيف دقيق: الأول يزيل التداخل، والثاني يقلله إلى يوم واحد فقط
+  // Precise classification: the first removes the overlap, the second only reduces it to one day
   await expect(options.nth(0).getByTestId('outcome')).toHaveText('يزيل هذا التداخل الزمني');
   await expect(options.nth(0).getByTestId('overlap-delta')).toHaveText('قبل: 6 أيام — بعد: لا يوجد');
   await expect(options.nth(1).getByTestId('outcome')).toHaveText('يقلل التداخل إلى يوم واحد');
   await expect(options.nth(1).getByTestId('overlap-delta')).toHaveText('قبل: 6 أيام — بعد: يوم واحد');
   await expect(options.nth(0)).toContainText('ينتهي في موعد أقصاه');
-  // اللوحة لا تخرج عن حدود الشاشة
+  // The panel stays within the screen
   await drawer.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
   const box = await drawer.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -92,7 +92,7 @@ test('المسؤول: مؤشرات، خريطة مرتبطة، قيود، بدي
   await page.reload();
   await expect(page.getByTestId('alert-card')).toHaveCount(2);
 
-  // التقرير: SVG، طباعة PDF دون خلفيات، وفحص الناتج نصًا وصورة
+  // Report: SVG, PDF printing without backgrounds, and checking the output as text and image
   await page.goto('/#/report?key=' + encodeURIComponent('P03|P04|REWORK_RISK'));
   const report = page.getByTestId('report');
   await expect(report).toContainText('حفر الاتصالات بعد السفلتة بـ15 يومًا');
@@ -106,7 +106,7 @@ test('المسؤول: مؤشرات، خريطة مرتبطة، قيود، بدي
   const data = new Uint8Array(readFileSync(pdfPath));
   const pdf = await getDocumentProxy(data.slice());
   const { text } = await extractText(pdf, { mergePages: true });
-  // النص العربي في PDF يُستخرج بأشكال العرض؛ نفحص القيم اللاتينية نصًا والعربية بصريًا من الصورة
+  // Arabic text in the PDF is extracted as presentation forms; check Latin values as text and Arabic visually from the image
   for (const t of ['P03', 'P04', '2027-01-01', '2027-01-10', '2027-01-25', '2027-02-05']) expect(text).toContain(t);
   await definePDFJSModule(() => import('unpdf/pdfjs'));
   const png = await renderPageAsImage(data.slice(), 1, { canvasImport: () => import('@napi-rs/canvas'), scale: 1.5 });
@@ -119,7 +119,7 @@ test('المسؤول: مؤشرات، خريطة مرتبطة، قيود، بدي
 test('محور الزمن: تظليل التداخل يقع بين 15 و20 يناير بالضبط (LTR)', async ({ page }) => {
   await login(page, 'admin');
   await page.goto('/#/alerts');
-  // بعد الاختبار السابق نُقل P02؛ نعيد البيانات لنضمن وجود تنبيه P01/P02
+  // The previous test moved P02; restore the data to ensure the P01/P02 alert exists
   await page.evaluate(async () => {
     const me = await (await fetch('/api/auth/me')).json();
     await fetch('/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken }, body: JSON.stringify({ confirm: true }) });
@@ -147,9 +147,9 @@ test('محور الزمن: تظليل التداخل يقع بين 15 و20 ين�
   expect(g.bars.P01![0]).toBeCloseTo(x(day('2027-01-01')), 5);
   expect(g.bars.P01![1]).toBeCloseTo(x(day('2027-01-20') + 1), 5);
   expect(g.bars.P02![0]).toBeCloseTo(x(day('2027-01-15')), 5);
-  // الأقدم يسارًا: بداية P01 قبل بداية P02 بصريًا
+  // Oldest on the left: P01 starts visually before P02
   expect(g.bars.P01![0]).toBeLessThan(g.bars.P02![0]);
-  // التدريج من الدالة نفسها
+  // The ticks come from the same function
   expect(g.ticks[0]).toBe(g.min);
   await page.getByTestId('alert-detail').getByTestId('timeline').screenshot({ path: 'test-results/screens/timeline.png' });
 });

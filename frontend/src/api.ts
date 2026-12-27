@@ -45,7 +45,7 @@ async function request<T>(url: string, init: RequestInit & { raw?: boolean } = {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
   if (init.body && !init.raw) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') headers['X-CSRF-Token'] = csrfToken;
-  // لغة الواجهة: الخادم يبني نصوص التنبيهات والأخطاء وردود المساعد بها
+  // UI language: the server uses it for alert text, errors and assistant replies
   headers['X-Tanaseq-Lang'] = getLocale();
   let res: Response;
   try {
@@ -73,13 +73,13 @@ export interface AssistantStatus {
   reason: string | null;
 }
 
-/** enabled/provider: تحليل المستندات (مؤجل)؛ assistant: مساعد التنسيق */
+/** enabled/provider: document analysis (deferred); assistant: coordination assistant */
 export interface UploadedDocument {
   document_id: string;
   filename: string;
   page_count: number;
   char_count: number;
-  /** يُقرأ ضوئيًا عبر Gemini عند التحليل */
+  /** Read by OCR via Gemini during analysis */
   scanned: boolean;
   ocr_reason: 'scanned' | 'unreliable_text' | null;
 }
@@ -87,7 +87,7 @@ export interface UploadedDocument {
 export interface AiStatus {
   enabled: boolean;
   provider: 'gemini' | 'mock' | null;
-  /** موقوف عمدًا في النسخة العامة */
+  /** Intentionally disabled in the public version */
   off?: boolean;
   model: string | null;
   assistant: AssistantStatus;
@@ -216,7 +216,7 @@ export const api = {
     request<AssistantAnswer>('/api/assistant/ask', json('POST', body)),
 };
 
-/** ينزّل ملف CSV من الخادم ويحفظه باسم محدد. */
+/** Downloads a CSV file from the server and saves it under the given name. */
 export async function downloadCsv(url: string, filename: string): Promise<void> {
   let res: Response;
   try {

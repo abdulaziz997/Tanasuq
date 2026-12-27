@@ -48,7 +48,7 @@ describe('مساعد التنسيق عبر Gemini', () => {
     const prompt = g.calls[0]!.prompt;
     expect(prompt).toContain('P01');
     expect(prompt).toContain('P02');
-    // لا مشاريع أو تنبيهات أخرى في السياق
+    // No other projects or alerts in the context
     for (const other of ['P03', 'P05', 'P07', 'P12']) expect(prompt).not.toContain(other);
     expect(g.calls[0]!.system).toContain('لا تستطيع إضافة أو تعديل أو حذف');
   });
@@ -92,7 +92,7 @@ describe('مساعد التنسيق عبر Gemini', () => {
     const again = await water.post('/assistant/ask', { question: 'لخّص' });
     expect(again.status).toBe(429);
     expect(again.body.error).toContain('انتظر');
-    // تنبيه لا يخص جهة المياه غير مرئي
+    // An alert that does not concern the water agency is not visible
     await wait(3100);
     expect((await water.post('/assistant/ask', { question: 'اشرح', alert_key: 'P03|P04|REWORK_RISK' })).status).toBe(404);
   });

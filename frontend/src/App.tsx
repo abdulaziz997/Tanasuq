@@ -13,7 +13,7 @@ import { useRoute } from './router';
 import { SessionProvider, useSession, useSessionLoader } from './session';
 import { T } from './i18n';
 
-// صفحات أقل استخدامًا تُحمّل عند الحاجة
+// Less frequently used pages are loaded on demand
 const AccountsPage = lazy(() => import('./pages/AccountsPage').then((m) => ({ default: m.AccountsPage })));
 const AssistantPage = lazy(() => import('./pages/AssistantPage').then((m) => ({ default: m.AssistantPage })));
 const ImportDocumentPage = lazy(() => import('./pages/ImportDocumentPage').then((m) => ({ default: m.ImportDocumentPage })));

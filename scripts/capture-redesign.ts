@@ -1,6 +1,6 @@
 /**
- * صور إعادة التصميم (عاجي + فحمي) على قاعدة اختبار معزولة، مع فحص الخط المرسوم فعليًا عبر CDP.
- * لا يمس بيانات العرض. الاستخدام: npm run build ثم npx tsx scripts/capture-redesign.ts
+ * Redesign screenshots (ivory + charcoal) on an isolated test database, checking the actually rendered font via CDP.
+ * Does not touch demo data. Usage: npm run build, then npx tsx scripts/capture-redesign.ts
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,7 +37,7 @@ async function login(page: Page, who: keyof typeof E2E_ACCOUNTS) {
 }
 const settle = (page: Page) => page.waitForLoadState('networkidle').then(() => page.waitForTimeout(700));
 
-/** الخطوط التي رسمها المتصفح فعلًا لعنصر (لا ما طلبه CSS فقط) */
+/** Fonts the browser actually rendered for an element (not just what CSS requested) */
 async function renderedFonts(page: Page, selector: string) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('DOM.enable');

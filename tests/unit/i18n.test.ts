@@ -31,7 +31,7 @@ describe('اللغة: العربية افتراضيًا والإنجليزية �
 
     const ar = (await c.get('/conflicts')).body as { key: string; title: string; rule: string; overlap_days: number | null }[];
     const en = (await c.call('GET', '/conflicts', undefined, EN)).body as typeof ar;
-    // القواعد والمفاتيح والأرقام نفسها؛ النص فقط يختلف
+    // Same rules, keys and numbers; only the text differs
     expect(en.map((a) => [a.key, a.rule, a.overlap_days])).toEqual(ar.map((a) => [a.key, a.rule, a.overlap_days]));
     const sim = en.find((a) => a.key === 'P01|P02|SIMULTANEOUS')!;
     expect(sim.title).toBe('Water and lighting overlap for 6 days');
@@ -40,13 +40,13 @@ describe('اللغة: العربية افتراضيًا والإنجليزية �
       expect(a.title).not.toMatch(AR_RE);
     }
 
-    // رسائل الخطأ
+    // Error messages
     const missing = await c.call('GET', '/projects/NOPE', undefined, EN);
     expect(missing.status).toBe(404);
     expect(missing.body.error).toBe('Project NOPE not found.');
     expect((await c.get('/projects/NOPE')).body.error).toBe('المشروع NOPE غير موجود.');
 
-    // المساعد: حالة وضع العرض ورده بالإنجليزية
+    // Assistant: demo-mode status and its reply in English
     const status = await c.call('GET', '/assistant/status', undefined, EN);
     expect(status.body.label).toBe('Demo mode');
     const ans = await c.post('/assistant/ask', { question: 'Summarise' }, EN);

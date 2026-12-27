@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { E2E_ACCOUNTS } from './accounts.js';
 import { expect, startServer, stopServer, test } from './server.js';
 
-/** شعار تناسق وحده في الرأس وصفحة الدخول، ولا يزاحم البحث أو الحساب ولا يخرج عن الشاشة. */
+/** Only the Tanaseq logo appears in the header and sign-in page, without crowding search or account or leaving the screen. */
 test.beforeAll(() => startServer({ fresh: true, mock: false }));
 test.afterAll(() => stopServer());
 
@@ -12,7 +12,7 @@ mkdirSync(OUT, { recursive: true });
 
 async function checkLogo(page: Page, scope: string) {
   await expect(page.locator(`${scope} [data-testid="brand-logo"]`).first()).toBeVisible();
-  // لا شعار لأي جهة خارجية
+  // No logo of any external organization
   await expect(page.locator(`${scope} img:not(.leaflet-tile)`)).toHaveCount(0);
 }
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -25,7 +25,7 @@ async function signIn(page: Page) {
   await expect(page.getByTestId('map-workspace')).toBeVisible();
 }
 
-/** عناصر الرأس داخل الشاشة ولا تتقاطع: الهوية، البحث، اللغة، الحساب */
+/** Header elements stay on screen and do not overlap: brand, search, language, account */
 async function headerFits(page: Page) {
   return page.evaluate(() => {
     const w = document.documentElement.clientWidth;
@@ -74,7 +74,7 @@ for (const [width, height] of [
       expect(fit.outside).toBe(0);
       expect(fit.overlaps).toEqual([false, false]);
       expect(fit.scroll).toBeLessThanOrEqual(0);
-      // البحث يبقى قابلًا للنقر (زر أيقونة على الجوال على الأقل)
+      // Search stays clickable (at least an icon button on mobile)
       expect(fit.searchWidth).toBeGreaterThanOrEqual(width < 420 ? 40 : 200);
       await page.locator('header').screenshot({ path: `${OUT}/${lang}-header-${width}.png` });
       if (lang === 'ar') await page.getByTestId('lang-toggle').click();

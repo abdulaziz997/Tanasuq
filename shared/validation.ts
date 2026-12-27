@@ -14,7 +14,7 @@ export const PROJECT_FIELDS = [
   'requires_excavation',
 ] as const;
 
-/** أعمدة CSV الإلزامية؛ requires_excavation اختياري للتوافق مع الملفات القديمة */
+/** Required CSV columns; requires_excavation is optional for compatibility with older files */
 export const REQUIRED_CSV_FIELDS = PROJECT_FIELDS.filter((f) => f !== 'requires_excavation');
 
 const EXCAVATION_ALIASES: Record<string, Excavation> = {
@@ -26,7 +26,7 @@ const EXCAVATION_ALIASES: Record<string, Excavation> = {
   'غير محدد': 'unknown',
 };
 
-/** يطبّع قيمة الحفر؛ الفارغ «غير محدد». يعيد null للقيم غير المفهومة. */
+/** Normalizes the excavation value; empty means "not specified". Returns null for unrecognized values. */
 export function parseExcavation(value: string): Excavation | null {
   const v = value.trim().toLowerCase();
   if (!v) return 'unknown';
@@ -45,7 +45,7 @@ export function isWorkType(value: unknown): value is WorkType {
   return typeof value === 'string' && (WORK_TYPES as readonly string[]).includes(value);
 }
 
-/** يحوّل أي مدخل إلى نصوص مقصوصة الأطراف لكل حقول المشروع. */
+/** Converts any input to trimmed strings for all project fields. */
 export function normalizeProjectInput(raw: Record<string, unknown>): ProjectDraft {
   const out = {} as ProjectDraft;
   for (const field of PROJECT_FIELDS) {
@@ -67,7 +67,7 @@ export function validateDateRange(start: string, end: string): Pick<FieldErrors,
   return errors;
 }
 
-/** تحقق لا يحتاج قاعدة البيانات. وجود المقطع وتكرار المعرّف يفحصهما الخادم. */
+/** Validation that needs no database. The server checks segment existence and duplicate IDs. */
 export function validateProjectFields(input: ProjectDraft): FieldErrors {
   const errors: FieldErrors = {};
   if (!input.project_id) errors.project_id = L('معرّف المشروع مطلوب.', 'Project ID is required.');

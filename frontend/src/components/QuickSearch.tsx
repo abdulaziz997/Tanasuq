@@ -24,7 +24,7 @@ const norm = (s: string) =>
     .replace(/ى/g, 'ي')
     .toLowerCase();
 
-/** بحث سريع فعلي (Ctrl/⌘+K): الصفحات والمشاريع والتنبيهات المسموحة للحساب. */
+/** Quick search (Ctrl/⌘+K): the pages, projects and alerts the account may access. */
 export function QuickSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
   const nav = useNavItems();
   const [query, setQuery] = useState('');
@@ -34,7 +34,7 @@ export function QuickSearch({ open, onClose }: { open: boolean; onClose: () => v
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // البيانات تُجلب عند فتح البحث فقط
+  // Data is fetched only when the search opens
   useEffect(() => {
     if (!open) return;
     let alive = true;
@@ -77,7 +77,7 @@ export function QuickSearch({ open, onClose }: { open: boolean; onClose: () => v
         Icon: a.priority === 'high' ? TriangleAlert : FileText,
         go: () => navigate('/', { key: a.key, segment: a.road_segment_id }),
       }));
-    // البحث بمعرّف مشروع (مثل P02) يقدّم المشروع على التنبيهات
+    // Searching by project ID (e.g. P02) ranks the project above alerts
     const idQuery = /^[a-z]\d+$/i.test(query.trim());
     return (idQuery ? [...projects, ...alerts, ...pages] : [...alerts, ...projects, ...pages]).slice(0, 16);
   }, [query, data, nav]);

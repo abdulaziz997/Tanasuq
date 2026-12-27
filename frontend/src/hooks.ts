@@ -2,8 +2,8 @@ import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react
 import { errorText } from './api';
 
 /**
- * يجلب بيانات عند تغيّر key (مثل dataVersion) ويعيدها مع حالة الخطأ.
- * أثناء إعادة الجلب تبقى البيانات السابقة ظاهرة؛ لا setState متزامن داخل effect.
+ * Fetches data when key changes (such as dataVersion) and returns it with the error state.
+ * Previous data stays visible while refetching; no synchronous setState inside the effect.
  */
 export function useLoad<T>(fn: () => Promise<T>, key: string | number) {
   const [state, setState] = useState<{ data?: T; error?: string; key?: string }>({});
@@ -31,7 +31,7 @@ export function useLoad<T>(fn: () => Promise<T>, key: string | number) {
 }
 
 const mqSubscribers = new Map<string, (cb: () => void) => () => void>();
-/** حالة استعلام وسائط (مثل عرض سطح المكتب) متزامنة مع تغيّر حجم النافذة. */
+/** Media query state (e.g. desktop width), kept in sync with window resizing. */
 export function useMediaQuery(query: string) {
   let subscribe = mqSubscribers.get(query);
   if (!subscribe) {

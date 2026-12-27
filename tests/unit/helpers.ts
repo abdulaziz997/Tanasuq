@@ -25,7 +25,7 @@ export const expected = JSON.parse(readFileSync(path.join(DATA_DIR, 'expected_al
   alerts: { project_ids: [string, string]; rule: string; overlap_days?: number; gap_days?: number }[];
 };
 
-/** معرّف جهة ثابت من اسمها للاختبارات النقية */
+/** A stable agency ID derived from its name, for pure tests */
 const agencyIds = new Map<string, number>();
 export const agencyIdOf = (name: string) => {
   if (!agencyIds.has(name)) agencyIds.set(name, agencyIds.size + 1);
@@ -40,7 +40,7 @@ export function seedSegments(): RoadSegment[] {
   return parseCsv(seed.segmentsCsv, SEGMENT_FIELDS).records.map((r) => parseSegmentRecord(r.values).segment!);
 }
 
-/** يضيف أيامًا إلى تاريخ ISO برمجيًا لتجنب أخطاء العد اليدوي */
+/** Adds days to an ISO date programmatically to avoid manual counting errors */
 export const addDays = (iso: string, n: number) => fromDayNumber(dayOf(iso) + n);
 
 export function mk(
@@ -72,7 +72,7 @@ export function tempDir(prefix = 'tanaseq-test-') {
 
 export const PASSWORDS = { admin: 'Admin-pass-123', water: 'Water-pass-123', lighting: 'Light-pass-123', sewer: 'Sewer-pass-123' };
 
-/** نموذج Gemini مبرمج للاختبارات: يعيد ردًا (أو خطأ) لكل طلب ويسجّل الطلبات، دون شبكة */
+/** Scripted Gemini model for tests: returns a reply (or an error) per request and records requests, without a network */
 export function scriptedGemini(reply: (req: GenerateJsonRequest, index: number) => string | Error | Promise<string | Error>): JsonModel & { calls: GenerateJsonRequest[] } {
   const calls: GenerateJsonRequest[] = [];
   return {
@@ -88,7 +88,7 @@ export function scriptedGemini(reply: (req: GenerateJsonRequest, index: number) 
   };
 }
 
-/** يشغّل التطبيق على قاعدة مؤقتة بحسابات معروفة */
+/** Runs the app on a temporary database with known accounts */
 export async function startTestApp(opts: { documentAi?: JsonModel | null; gemini?: GeminiClient | null; publicMode?: boolean; demo?: boolean } = {}) {
   const tmp = tempDir('tanaseq-api-');
   const { db } = await openDatabase(path.join(tmp.dir, 'api.db'), seed);
@@ -109,7 +109,7 @@ export async function startTestApp(opts: { documentAi?: JsonModel | null; gemini
     gemini: () => gemini,
     publicMode: opts.publicMode ?? false,
     demo: opts.demo ?? false,
-    // إن لم يُحدَّد نموذج للمستندات يُستخدم Gemini نفسه (كما في التشغيل)
+    // If no document model is given, Gemini itself is used (as in production)
     ...(opts.documentAi !== undefined ? { documentAi: () => documentAi } : {}),
   });
   const server: Server = app.listen(0, '127.0.0.1');
@@ -129,7 +129,7 @@ export async function startTestApp(opts: { documentAi?: JsonModel | null; gemini
   };
 }
 
-/** عميل HTTP بسيط يحفظ الكوكي ورمز CSRF */
+/** Simple HTTP client that keeps the cookie and CSRF token */
 export function client(base: string) {
   let cookie = '';
   let csrf = '';
@@ -153,7 +153,7 @@ export function client(base: string) {
     } catch {
       json = text;
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- استجابات الاختبار ديناميكية
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test responses are dynamic
     return { status: res.status, body: json as any, text };
   }
   return {

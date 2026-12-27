@@ -10,7 +10,7 @@ import { T } from '../i18n';
 
 const eventText = (k: string): string => ({ status: T.report.evStatus, reset: T.report.evReset, resolved: T.report.evResolved, reappeared: T.report.evReappeared } as Record<string, string>)[k] ?? k;
 
-/** تقرير تنسيق للطباعة أو الحفظ PDF من المتصفح؛ بيانات فعلية بصلاحيات الجلسة نفسها. */
+/** Coordination report to print or save as PDF from the browser; real data under the same session permissions. */
 export function ReportPage() {
   const { params } = useRoute();
   const key = params.get('key') ?? '';

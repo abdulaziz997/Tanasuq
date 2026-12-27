@@ -6,9 +6,9 @@ import { L } from '../shared/i18n.js';
 export const SEGMENT_FIELDS = ['road_segment_id', 'segment_name', 'start_lat', 'start_lon', 'end_lat', 'end_lon'] as const;
 
 export interface ParsedCsv {
-  /** كل سجل مع رقم صفه في الملف (صف العناوين = 1) */
+  /** Each record with its row number in the file (header row = 1) */
   records: { row: number; values: Record<string, string> }[];
-  /** أخطاء البنية العامة مثل الأعمدة الناقصة */
+  /** General structure errors, such as missing columns */
   fatal: string | null;
   rowErrors: { row: number; message: string }[];
 }
@@ -17,7 +17,7 @@ function stripBom(text: string): string {
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }
 
-/** يحلل CSV بعناوين، ويتحقق من وجود الأعمدة المطلوبة. */
+/** Parses CSV with headers and checks that the required columns exist. */
 export function parseCsv(text: string, requiredColumns: readonly string[], optionalColumns: readonly string[] = []): ParsedCsv {
   const result = Papa.parse<Record<string, string>>(stripBom(text), {
     header: true,

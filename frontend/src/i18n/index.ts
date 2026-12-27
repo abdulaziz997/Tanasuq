@@ -4,8 +4,8 @@ import { ar, type Dict } from './ar';
 import { en } from './en';
 
 /**
- * لغة الواجهة: العربية افتراضيًا، والاختيار محفوظ في هذا المتصفح (يبقى بعد التحديث والدخول والخروج).
- * تغيير اللغة يعيد تركيب الواجهة ويجلب البيانات من الخادم باللغة الجديدة.
+ * UI language: Arabic by default; the choice is saved in this browser (kept across refresh, sign-in and sign-out).
+ * Changing the language remounts the UI and refetches server data in the new language.
  */
 const KEY = 'tanaseq-lang';
 const dicts: Record<Lang, Dict> = { ar, en };
@@ -30,7 +30,7 @@ function apply(l: Lang) {
   document.title = dicts[l].brand.docTitle;
 }
 
-/** قبل أول رسم: اتجاه الصفحة ولغتها وعنوانها */
+/** Before first paint: page direction, language and title */
 export function initLocale() {
   apply(current);
 }
@@ -44,7 +44,7 @@ export function setLocale(l: Lang) {
   try {
     localStorage.setItem(KEY, l);
   } catch {
-    /* التخزين غير متاح: يبقى الاختيار لهذه الزيارة فقط */
+    /* Storage unavailable: the choice lasts for this visit only */
   }
   apply(l);
   for (const fn of listeners) fn();
@@ -61,12 +61,12 @@ export function useLocale(): Lang {
 }
 
 /**
- * نصوص الواجهة باللغة الحالية: T.section.key
- * تُقرأ وقت الرسم؛ تغيير اللغة يعيد تركيب التطبيق فتُقرأ من جديد.
+ * UI strings in the current language: T.section.key
+ * Read at render time; changing the language remounts the app so they are read again.
  */
 export const T: Dict = new Proxy({} as Dict, {
   get: (_t, k) => (dicts[current] as unknown as Record<string | symbol, unknown>)[k],
 });
 
-/** تنسيق التاريخ والوقت بلغة الواجهة (أرقام لاتينية في اللغتين) */
+/** Date and time formatting in the UI language (Latin digits in both languages) */
 export const dateLocale = () => (current === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB');

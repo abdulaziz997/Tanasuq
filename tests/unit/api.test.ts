@@ -179,7 +179,7 @@ describe('مصفوفة الصلاحيات', () => {
     const note = await lighting.post(`/alerts/${key}/notes`, { text: 'نقترح تأجيل الإنارة' });
     expect(note.status).toBe(201);
     expect((await water.get(`/alerts/${key}`)).body.notes[0].text).toBe('نقترح تأجيل الإنارة');
-    // تغيير أساس التنبيه (تاريخ P02) يعيده إلى «جديد» مع حفظ القرار السابق في التاريخ
+    // Changing the alert's basis (P02's date) returns it to "new" while keeping the previous decision in the history
     const p02 = (await admin.get('/projects/P02')).body.project;
     await admin.put('/projects/P02', { ...p02, start_date: '2027-01-16' });
     const after = (await water.get(`/alerts/${key}`)).body;
@@ -204,7 +204,7 @@ describe('مصفوفة الصلاحيات', () => {
     expect(sim.status).toBe(200);
     expect(sim.body.removed.map((c: { key: string }) => c.key)).toEqual(['P01|P02|SIMULTANEOUS']);
     expect(((await admin.get('/conflicts')).body as unknown[]).length).toBe(3);
-    // تعديل آخر بعد المحاكاة يجعل السيناريو قديمًا
+    // Another edit after the simulation makes the scenario stale
     const p12 = (await admin.get('/projects/P12')).body.project;
     await admin.put('/projects/P12', { ...p12, notes: 'تعديل' });
     const stale = await lighting.post(`/scenarios/${sim.body.scenario_id}/apply`);

@@ -7,7 +7,7 @@ import { useLoad } from '../hooks';
 import { useSession } from '../session';
 import { T } from '../i18n';
 
-/** كلمة المرور المؤقتة تُعرض مرة واحدة في هذا الحوار فقط */
+/** The temporary password is shown only once, in this dialog */
 function TempPassword({ username, password }: { username: string; password: string }) {
   return (
     <div className="flex flex-col gap-2">

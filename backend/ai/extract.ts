@@ -1,8 +1,8 @@
 /**
- * استخراج بيانات مشروع من مستند عبر Gemini (من الخادم فقط).
- * - النموذج يقرأ ويقتبس فقط؛ الخادم يتحقق من كل قيمة ومقتطفها قبل عرضها، ولا يُحفظ شيء تلقائيًا.
- * - الملف الممسوح ضوئيًا: قراءة ضوئية أولًا (Gemini يقرأ PDF المرفق)، ثم الاستخراج من النص المقروء.
- * - نص المستند بيانات غير موثوقة وليس تعليمات.
+ * Extracts project data from a document via Gemini (server only).
+ * - The model only reads and quotes; the server verifies every value and its quote before display, and nothing is saved automatically.
+ * - Scanned file: OCR first (Gemini reads the attached PDF), then extraction from the recognized text.
+ * - Document text is untrusted data, not instructions.
  */
 import { isValidIsoDate } from '../../shared/dates.js';
 import {
@@ -23,10 +23,10 @@ export const EXTRACTION_TIMEOUT_MS = 120_000;
 export const OCR_TIMEOUT_MS = 180_000;
 const EXTRACTION_MAX_TOKENS = 8_192;
 const OCR_MAX_TOKENS = 32_768;
-/** حد النص المقروء ضوئيًا: نفس حد الملفات النصية */
+/** OCR text limit: same as the text file limit */
 export const MAX_OCR_CHARS = 30_000;
 
-/** نموذج يعيد JSON منظمًا: Gemini في التشغيل، ومزوّد وهمي موسوم لاختبارات المتصفح فقط */
+/** A model returning structured JSON: Gemini in production, and a labelled mock provider for browser tests only */
 export interface JsonModel {
   kind: 'gemini' | 'mock';
   model: string | null;
@@ -37,14 +37,14 @@ export function geminiExtractor(client: GeminiClient): JsonModel {
   return { kind: 'gemini', model: client.configuredModel, generateJson: (req) => client.generateJson(req) };
 }
 
-/** تحليل المستندات غير متاح لأن مفتاح Gemini غير مضبوط على الخادم */
+/** Document analysis is unavailable because the Gemini key is not set on the server */
 export class AiUnavailableError extends Error {
   constructor() {
     super(L('تحليل المستندات غير متاح: لم يُضبط GEMINI_API_KEY على الخادم. يمكنك إضافة المشروع يدويًا.', 'Document analysis is unavailable: GEMINI_API_KEY is not set on the server. You can add the project manually.'));
   }
 }
 
-/** فشل في قراءة المستند أو في شكل رد النموذج؛ لا يُنشأ أي مشروع أو مسودة */
+/** Failure to read the document or an invalid model reply; no project or draft is created */
 export class ExtractionError extends Error {
   constructor(
     message: string,
@@ -54,7 +54,7 @@ export class ExtractionError extends Error {
   }
 }
 
-/** تطبيع بسيط للمطابقة: أشكال الألف والياء والتاء المربوطة والتشكيل والمسافات */
+/** Light normalization for matching: alef, yeh and teh marbuta variants, diacritics and whitespace */
 export function normalizeForMatch(s: string): string {
   return s
     .normalize('NFKC')
@@ -68,7 +68,7 @@ export function normalizeForMatch(s: string): string {
     .toLowerCase();
 }
 
-/** هل المقتطف موجود في نص الصفحة المذكورة (أو أي صفحة إن لم تُذكر)؟ يعيد رقم الصفحة الفعلي. */
+/** Does the quote exist in the text of the stated page (or any page if none is stated)? Returns the actual page number. */
 export function locateQuote(quote: string | null, page: number | null, pages: string[]): number | null {
   if (!quote) return null;
   const q = normalizeForMatch(quote);
@@ -145,7 +145,7 @@ export function buildExtractionMessage(pages: string[], segments: Pick<RoadSegme
   return `استخرج الحقول من المستند التالي.\n<segments>\n${segs}\n</segments>\n<document>\n${body}\n</document>`;
 }
 
-/* ---------------- القراءة الضوئية للملف الممسوح ---------------- */
+/* ---------------- OCR for scanned files ---------------- */
 
 export const OCR_SCHEMA = {
   type: 'object',
@@ -168,7 +168,7 @@ export const OCR_SYSTEM = `أنت أداة قراءة ضوئية (OCR) لمست�
 - انسخ الأرقام والتواريخ كما تظهر تمامًا.
 - إذا لم يكن في الملف نص مقروء فاجعل legible = false.`;
 
-/** يقرأ نص ملف PDF ممسوح عبر Gemini ويعيد نص كل صفحة. يرفض النتيجة غير المقروءة برسالة واضحة. */
+/** Reads a scanned PDF via Gemini and returns the text of each page. Rejects unreadable results with a clear message. */
 export async function ocrScannedPdf(model: JsonModel, pdf: Buffer, pageCount: number): Promise<string[]> {
   const { text } = await model.generateJson({
     system: OCR_SYSTEM,
@@ -208,7 +208,7 @@ export async function ocrScannedPdf(model: JsonModel, pdf: Buffer, pageCount: nu
   return pages;
 }
 
-/* ---------------- التحقق من رد الاستخراج ---------------- */
+/* ---------------- Extraction reply validation ---------------- */
 
 interface RawField {
   value: string | null;
@@ -225,7 +225,7 @@ function isRawField(v: unknown): v is RawField {
 
 const emptyField = (): RawField => ({ value: null, quote: null, page: null });
 
-/** تحقق صارم من شكل استجابة النموذج على الخادم */
+/** Strict server-side validation of the model response shape */
 export function parseExtractionJson(text: string): {
   fields: Record<FieldName, RawField>;
   constraints: { type: string; date_value: string | null; depends_on_project_id: string | null; quote: string | null; page: number | null }[];
@@ -241,7 +241,7 @@ export function parseExtractionJson(text: string): {
   const fields = o.fields as Record<string, unknown> | undefined;
   const constraints = o.constraints ?? [];
   const otherNotes = o.other_notes ?? [];
-  // requires_excavation حقل اختياري في الرد حتى لا يُرفض رد كامل بسببه
+  // requires_excavation is optional in the reply so that a whole reply is not rejected because of it
   const required = FIELD_NAMES.filter((f) => f !== 'requires_excavation');
   if (!fields || typeof fields !== 'object' || !Array.isArray(constraints) || !Array.isArray(otherNotes) || !required.every((f) => isRawField(fields[f]))) {
     throw new ExtractionError(L('رد Gemini غير مطابق للحقول المطلوبة. لم يُنشأ أي مشروع.', 'The Gemini reply did not match the required fields. No project was created.'));
@@ -276,9 +276,9 @@ export interface ExtractionContext {
 }
 
 /**
- * يحوّل رد النموذج إلى حقول مع حالة كل حقل:
- * «وجد في النص» فقط إذا كان المقتطف موجودًا فعلًا في النص والقيمة صالحة.
- * المقطع لا يُربط إلا عند تطابق واضح: معرّف موجود ومقتطف يذكر معرّفه أو اسمه حرفيًا.
+ * Converts the model reply into fields, each with a status:
+ * "found in text" only if the quote really exists in the text and the value is valid.
+ * A segment is linked only on a clear match: an existing ID and a quote that literally mentions its ID or name.
  */
 export function postProcessExtraction(
   raw: ReturnType<typeof parseExtractionJson>,
@@ -300,7 +300,7 @@ export function postProcessExtraction(
   const dateCheck = (v: string) => {
     if (!isValidIsoDate(v)) return L('التاريخ ليس بصيغة YYYY-MM-DD ميلادية كاملة؛ لن يُعبّأ تلقائيًا.', 'The date is not a complete Gregorian YYYY-MM-DD; it will not be filled automatically.');
     const year = Number(v.slice(0, 4));
-    // سنة مثل 1448 غالبًا هجرية مكتوبة بصيغة ISO: لا تحويل صامت
+    // A year like 1448 is usually a Hijri date in ISO format: no silent conversion
     if (year < 2000 || year > 2100) return L('السنة خارج النطاق المتوقع وقد تكون هجرية؛ أكّد التاريخ الميلادي يدويًا.', 'The year is outside the expected range and may be Hijri; confirm the Gregorian date manually.');
     return null;
   };
@@ -311,7 +311,7 @@ export function postProcessExtraction(
     const q = normalizeForMatch(quote ?? '');
     const byId = new RegExp(`(^|[^a-z0-9])${seg.road_segment_id.toLowerCase()}([^a-z0-9]|$)`).test(q);
     const name = normalizeForMatch(seg.segment_name);
-    // الاسم حرفيًا ولا يليه رقم (حتى لا يطابق «المقطع 1» داخل «المقطع 12»)
+    // The literal name, not followed by a digit (so "Segment 1" does not match inside "Segment 12")
     const byName = name.length >= 3 && new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9٠-٩])`).test(q);
     return byId || byName ? null : L('المستند لا يذكر هذا المقطع حرفيًا؛ أكّد الربط يدويًا.', 'The document does not name this segment explicitly; confirm the link manually.');
   };
@@ -380,7 +380,7 @@ export function postProcessExtraction(
   };
 }
 
-/** يستخرج الحقول من نص الصفحات (نص PDF/TXT أو نص مقروء ضوئيًا). ينشئ نتيجة للمراجعة فقط. */
+/** Extracts fields from the page text (PDF/TXT text or OCR text). Produces a result for review only. */
 export async function extractFields(model: JsonModel, pages: string[], ctx: ExtractionContext, textSource: 'text' | 'ocr' = 'text'): Promise<ExtractionResult> {
   const { text, model: used } = await model.generateJson({
     system: EXTRACTION_SYSTEM + EXTRACTION_LANGUAGE_RULE,

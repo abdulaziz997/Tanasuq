@@ -9,12 +9,12 @@ import {
 } from '../shared/types.js';
 import { L } from '../shared/i18n.js';
 
-/** قيد مؤقت للسيناريو: يُستخدم في المحاكاة بعد التحقق ولا يُحفظ */
+/** Temporary scenario constraint: used in the simulation after validation and never saved */
 export type ScenarioConstraint = Omit<ConstraintSummary, 'constraint_id'> & { constraint_id?: number };
 
 /**
- * يفحص موعدًا مقترحًا لمشروع مقابل قيوده المؤكدة وقيود المشاريع التابعة له.
- * current هو الموعد المخزن حاليًا (لقيد الموعد الثابت).
+ * Checks a proposed schedule for a project against its confirmed constraints and those of its dependent projects.
+ * current is the schedule stored now (for the fixed-date constraint).
  */
 export function checkSchedule(
   projects: readonly ProjectSummary[],
@@ -80,7 +80,7 @@ export function checkSchedule(
   return { violations, dependents };
 }
 
-/** كل مخالفات القيود في الجدول الحالي (لعرض تعارض القيود نفسها) */
+/** All constraint violations in the current schedule (to show conflicts between the constraints themselves) */
 export function currentViolations(projects: readonly ProjectSummary[], constraints: readonly ScenarioConstraint[]): ConstraintViolation[] {
   const out: ConstraintViolation[] = [];
   const ids = new Set(constraints.map((c) => c.project_id));
@@ -89,7 +89,7 @@ export function currentViolations(projects: readonly ProjectSummary[], constrain
     const own = constraints.filter((c) => c.project_id === p.project_id);
     out.push(...checkSchedule(projects, own, p.project_id, p.start_date, p.end_date).violations);
   }
-  // قيود متناقضة: لا يبدأ قبل X مع ينتهي قبل Y بحيث لا تتسع المدة
+  // Contradictory constraints: not before X with finish before Y, leaving no room for the duration
   for (const p of projects) {
     const earliest = constraints.find((c) => c.project_id === p.project_id && c.type === 'earliest_start')?.date_value;
     const latest = constraints.find((c) => c.project_id === p.project_id && c.type === 'latest_finish')?.date_value;
@@ -107,7 +107,7 @@ export function currentViolations(projects: readonly ProjectSummary[], constrain
   return out;
 }
 
-/** يتحقق من قيد جديد: النوع والتاريخ ووجود المشروع السابق وعدم الإحالة للنفس أو الدورات. */
+/** Validates a new constraint: type, date, existence of the predecessor, and no self-references or cycles. */
 export function validateConstraintInput(
   projectId: string,
   input: Partial<ConstraintInput>,
@@ -141,7 +141,7 @@ export function validateConstraintInput(
   return { value: { type, date_value, depends_on_project_id, reason }, errors };
 }
 
-/** هل يصل predecessor إلى projectId عبر depends_on الحالية؟ (إن كان كذلك فالإضافة تُنشئ دورة) */
+/** Does predecessor reach projectId through the current depends_on links? (If so, adding it creates a cycle) */
 function createsCycle(projectId: string, predecessor: string, existing: readonly ScenarioConstraint[]): boolean {
   const edges = new Map<string, string[]>();
   for (const c of existing) {

@@ -25,24 +25,24 @@ function subscribeDesktop(cb: () => void) {
 const isDesktopNow = () => window.matchMedia?.(DESKTOP).matches ?? true;
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-/** عرض لوحة التفاصيل على سطح المكتب (بين 400 و440) */
+/** Details panel width on desktop (between 400 and 440) */
 const PANEL_W = 420;
 
-/** حشوة الخريطة (LTR): يسارها جهة لوحة التفاصيل العائمة؛ على سطح المكتب عمود المؤشرات خارج إطار الخريطة */
+/** Map padding (LTR): the left side holds the floating details panel; on desktop the indicator column is outside the map frame */
 function fitPaddingFor(desktop: boolean, detail: boolean, rtl: boolean): FitPadding {
   const p = fitPaddingRtl(desktop, detail);
-  // في الإنجليزية تنعكس الجهات: الطبقة اليمنى يسارًا ولوحة التفاصيل يمينًا
+  // In English the sides are swapped: the right layer moves left and the details panel moves right
   return rtl ? p : { topLeft: [p.bottomRight[0], p.topLeft[1]], bottomRight: [p.topLeft[0], p.bottomRight[1]] };
 }
 
 function fitPaddingRtl(desktop: boolean, detail: boolean): FitPadding {
-  // الأسفل يترك مساحة للشريط الزمني، واليمين لأزرار التكبير
+  // The bottom leaves room for the timeline, and the right for the zoom buttons
   if (desktop) return { topLeft: [detail ? PANEL_W + 64 : 80, 72], bottomRight: [400, 140] };
   const h = window.innerHeight || 800;
   return detail ? { topLeft: [24, 32], bottomRight: [24, Math.round(h * 0.64) + 64] } : { topLeft: [24, 170], bottomRight: [24, 150] };
 }
 
-/** فترة العرض: يوم أو شهر (from/to بصيغة ISO) */
+/** Display period: a day or a month (from/to in ISO format) */
 interface Period {
   from: string;
   to: string;
@@ -53,7 +53,7 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-/** فلاتر بطاقات المؤشرات: مرتبطة بالرابط (?filter=) وتطبق على الخريطة والقائمة معًا */
+/** Indicator card filters: bound to the URL (?filter=) and applied to both the map and the list */
 type MapFilter = 'high' | 'coordination' | 'affected';
 const filterLabel = (f: MapFilter) => ({ high: T.dash.fHigh, coordination: T.dash.fCoord, affected: T.dash.fAffected })[f];
 const isFilter = (v: string): v is MapFilter => v === 'high' || v === 'coordination' || v === 'affected';
@@ -69,7 +69,7 @@ class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }
   }
 }
 
-/** مرحلة أعمال المقطع في الفترة المرجعية (المختارة أو اليوم): قائمة أو مخططة لاحقًا */
+/** Phase of the segment's works in the reference period (selected or today): ongoing or planned */
 function phaseOf(all: VisibleProject[], per: Period): MapPhase {
   if (all.some((p) => overlaps(p, per))) return 'active';
   return all.some((p) => p.start_date > per.to) ? 'planned' : 'none';
@@ -105,7 +105,7 @@ function summarize(
 const kpiShell =
   'lift flex min-h-[54px] min-w-0 items-center gap-2.5 rounded-[var(--radius-md)] border px-3 py-2 text-start shadow-md active:scale-[0.98]';
 
-/** بطاقة مؤشر: إما رابط (المشاريع) أو زر فلتر بحالة نشطة واضحة */
+/** Indicator card: either a link (projects) or a filter button with a clear active state */
 function Kpi({
   id,
   label,
@@ -116,7 +116,7 @@ function Kpi({
   active = false,
   onToggle,
 }: {
-  /** معرّف ثابت للاختبارات لا يتغير مع اللغة */
+  /** Stable test ID that does not change with the language */
   id: string;
   label: string;
   value: number;
@@ -126,7 +126,7 @@ function Kpi({
   active?: boolean;
   onToggle?: () => void;
 }) {
-  // على الجوال صف مضغوط (رمز، تسمية، رقم) حتى لا يغطي الخريطة؛ على سطح المكتب بطاقة برقم كبير
+  // On mobile a compact row (icon, label, number) so it does not cover the map; on desktop a card with a large number
   const body = (
     <>
       <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-accent text-white' : tone}`}>
@@ -171,7 +171,7 @@ function LegendLine({ color, dashed = false, children }: { color: string; dashed
   );
 }
 
-/** مساحة العمل: خريطة فاتحة مع مؤشرات قابلة للتصفية وقائمة مراجعة ولوحة تفاصيل مترابطة بحالة واحدة في الرابط. */
+/** Workspace: a light map with filterable indicators, a review list and a details panel, all linked through one state in the URL. */
 export function DashboardPage() {
   const { isAdmin, user, dataVersion, bumpData } = useSession();
   const { params } = useRoute();
@@ -179,7 +179,7 @@ export function DashboardPage() {
   const alertKey = params.get('key');
   const projectId = params.get('project');
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktopNow);
-  // تفضيل المستخدم للقائمة؛ على الشاشات الصغيرة تبدأ مطوية حتى لا تغطي الخريطة
+  // The user's list preference; on small screens it starts collapsed so it does not cover the map
   const [queuePref, setQueuePref] = useState(isDesktopNow);
   const [timelineCollapsed, setTimelineCollapsed] = useBoolPref('timeline-collapsed', () => !isDesktopNow());
   const [legendOpen, setLegendOpen] = useBoolPref('legend-open', () => (window.innerHeight || 900) >= 1000);
@@ -190,12 +190,12 @@ export function DashboardPage() {
   const load = useLoad(() => Promise.all([api.dashboard(), api.segments(), api.projects(), api.alerts()]), dataVersion);
   const [dash, segments, projects, alerts] = load.data ?? [null, [], [], []];
 
-  // فلتر بطاقات المؤشرات
+  // Indicator card filter
   const [filterParam] = useQueryState('filter');
   const filter: MapFilter | null = isFilter(filterParam) ? filterParam : null;
   const toggleFilter = useCallback((f: MapFilter) => replaceQuery({ filter: filter === f ? null : f }), [filter]);
 
-  // الشريط الزمني: يوم (?date=) أو شهر (?month=) يعرض المشاريع النشطة خلاله وتنبيهاتها فقط
+  // Timeline: a day (?date=) or a month (?month=) shows only the projects active in it and their alerts
   const [dateParam] = useQueryState('date');
   const [monthParam] = useQueryState('month');
   const range = useMemo(() => {
@@ -223,7 +223,7 @@ export function DashboardPage() {
   const activeProjects = useMemo(() => (period ? projects.filter((p) => overlaps(p, period)) : projects), [projects, period]);
   const activeAlerts = useMemo(() => (period ? alerts.filter((a) => a.projects.some((p) => overlaps(p, period))) : alerts), [alerts, period]);
   const shownAlerts = useMemo(() => activeAlerts.filter((a) => matchesFilter(a, filter)), [activeAlerts, filter]);
-  // مقاطع الفلتر: التنبيهات المطابقة، أو مقاطع المشاريع المتأثرة
+  // Filter segments: those of the matching alerts, or of the affected projects
   const filterSegs = useMemo(() => {
     if (!filter) return null;
     if (filter !== 'affected') return new Set(shownAlerts.map((a) => a.road_segment_id));
@@ -256,7 +256,7 @@ export function DashboardPage() {
 
   const selId = selection ? `${selection.kind}-${alertKey ?? projectId ?? segmentId}` : null;
   const [peekFor, setPeekFor] = useState<string | null>(null);
-  // على الجوال تُطوى القائمة عند فتح التفاصيل (اللوحة تغطي الشاشة)؛ على سطح المكتب تبقى كما اختارها المستخدم
+  // On mobile the list collapses when details open (the panel covers the screen); on desktop it stays as the user left it
   const queueOpen = selId && !desktop ? peekFor === selId : queuePref;
   const toggleQueue = () => {
     if (selId && !desktop) setPeekFor(queueOpen ? null : selId);
@@ -271,7 +271,7 @@ export function DashboardPage() {
   const selectedSegment = selection?.kind === 'alert' ? selection.alert.road_segment_id : selection?.kind === 'segment' ? selection.segment.road_segment_id : null;
   const focusSegment = selectedSegment ?? highlighted;
 
-  // الاختيار يحافظ على الفترة والفلتر؛ وإن لم يكن العنصر نشطًا في الفترة ينتقل الشريط إلى أول يوم نشط له
+  // Selection keeps the period and filter; if the item is not active in the period, the timeline moves to its first active day
   const keepView = useCallback(
     (dates: { start_date: string; end_date: string }[]) => {
       const f = filter ? { filter } : {};
@@ -295,7 +295,7 @@ export function DashboardPage() {
     [alerts, keepView],
   );
 
-  // إغلاق اللوحة بحركة خروج قصيرة ثم مسح التحديد من الرابط؛ الخريطة تعود إلى وضعها الطبيعي
+  // Close the panel with a short exit animation, then clear the selection from the URL; the map returns to its normal state
   const selIdRef = useRef(selId);
   useEffect(() => {
     selIdRef.current = selId;
@@ -310,7 +310,7 @@ export function DashboardPage() {
     const finish = () => {
       if (selIdRef.current === id) clearQuery(['segment', 'key', 'project']);
       setClosingId(null);
-      // إعادة التركيز إلى بطاقة التنبيه في القائمة (أو عنوان الصفحة) لمستخدمي لوحة المفاتيح
+      // Return focus to the alert card in the list (or the page title) for keyboard users
       if (hadFocus) {
         const card = key ? document.querySelector<HTMLElement>(`[data-queue-key="${CSS.escape(key)}"]`) : null;
         (card ?? document.querySelector<HTMLElement>('#map-title'))?.focus({ preventScroll: true });
@@ -322,7 +322,7 @@ export function DashboardPage() {
   }, []);
   const closing = closingId !== null && closingId === selId;
 
-  // Esc يغلق اللوحة (إلا إن كان حوار آخر مفتوحًا فهو يتولاها)
+  // Esc closes the panel (unless another dialog is open, which handles it)
   useEffect(() => {
     if (!selId) return;
     const onKey = (e: KeyboardEvent) => {
@@ -334,7 +334,7 @@ export function DashboardPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [selId, close]);
 
-  // البطاقة المحددة تبقى ظاهرة داخل القائمة المتمررة
+  // Keep the selected card visible inside the scrolling list
   useEffect(() => {
     if (!alertKey) return;
     document.querySelector(`[data-queue-key="${CSS.escape(alertKey)}"]`)?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -355,7 +355,7 @@ export function DashboardPage() {
       <h1 id="map-title" tabIndex={-1} className="sr-only">
         {T.shell.navMap}
       </h1>
-      {/* الطبقة السفلى: الخريطة ممتدة على كامل المساحة أسفل الشريط العلوي؛ كل ما عداها يطفو فوقها */}
+      {/* Bottom layer: the map fills the whole area below the top bar; everything else floats above it */}
       <div className="absolute inset-0 overflow-hidden" data-panel={hasDetail && desktop ? 'true' : 'false'}>
         {load.data ? (
           <MapBoundary>
@@ -383,8 +383,8 @@ export function DashboardPage() {
         )}
       </div>
 
-      {/* طبقة عائمة يمين الخريطة: المؤشرات ثم قائمة المراجعة ثم مفتاح الخريطة. الغلاف لا يلتقط الفأرة،
-          فتبقى الخريطة قابلة للسحب والتكبير في الفراغات بين البطاقات */}
+      {/* Floating layer to the right of the map: indicators, review list, then map legend. The wrapper does not capture the mouse,
+          so the map can still be dragged and zoomed in the gaps between cards */}
       <div
         data-testid="map-overlay"
         className="pointer-events-none absolute inset-y-0 start-0 z-[600] flex w-full max-w-[360px] flex-col gap-3 p-3 pb-20 lg:w-[364px] lg:max-w-none lg:p-4 lg:pb-4"
@@ -467,7 +467,7 @@ export function DashboardPage() {
               </h2>
               <ChevronDown aria-hidden className={`size-4 text-muted transition-transform duration-200 ${queueOpen ? 'rotate-180' : ''}`} />
             </button>
-            {/* طي/فتح ناعم بتحريك صفوف الشبكة؛ المحتوى المطوي خارج التركيز */}
+            {/* Smooth collapse/expand by animating grid rows; collapsed content is out of the focus order */}
             <div
               id="review-queue-list"
               inert={!queueOpen}
@@ -477,7 +477,7 @@ export function DashboardPage() {
                 {queue.length === 0 ? (
                   <p className="px-4 py-3 text-[14px] text-muted">{filter ? T.dash.noneFiltered(filterLabel(filter)) : T.dash.noneQueued}</p>
                 ) : (
-                  // ثلاث بطاقات بحد أقصى ثم تمرير داخلي
+                  // Three cards at most, then internal scrolling
                   <ul className="flex max-h-[346px] min-h-0 scroll-py-3 flex-col gap-2 overflow-y-auto overscroll-contain p-3" data-testid="review-queue">
                     {queue.map((a) => {
                       const on = a.key === alertKey;
@@ -529,7 +529,7 @@ export function DashboardPage() {
           <div className="skeleton h-40 shrink-0 lg:h-64" aria-hidden />
         )}
 
-        {/* مفتاح الخريطة: قابل للطي؛ اللون مع شكل الخط والرمز، لا اللون وحده */}
+        {/* Map legend: collapsible; color combined with line style and icon, not color alone */}
         <section aria-labelledby="legend-title" className={`pointer-events-auto mt-auto hidden shrink-0 overflow-hidden border border-line bg-surface/97 shadow-lg backdrop-blur transition-[border-radius] duration-200 max-lg:mb-16 sm:block ${legendOpen ? 'rounded-[var(--radius-xl)]' : 'self-start rounded-full'}`}>
           <button
             type="button"
@@ -561,13 +561,13 @@ export function DashboardPage() {
         </section>
       </div>
 
-      {/* لوحة التفاصيل: كريمية عائمة فوق الخريطة من اليسار على سطح المكتب، و Bottom Sheet على الجوال */}
+      {/* Details panel: cream, floating over the map from the left on desktop, and a bottom sheet on mobile */}
       {selection ? (
         <div
           className="pointer-events-none absolute inset-x-0 bottom-14 z-[1010] flex h-[64dvh] items-end px-2 lg:inset-x-auto lg:end-4 lg:top-4 lg:bottom-7 lg:h-auto lg:items-start lg:px-0"
           style={desktop ? { width: PANEL_W } : undefined}
         >
-          {/* اللوحة تبقى مفتوحة عند اختيار تنبيه آخر؛ المحتوى وحده يتبدّل */}
+          {/* The panel stays open when another alert is selected; only its content changes */}
           <MapDetailPanel
             selection={selection}
             closing={closing}
@@ -582,7 +582,7 @@ export function DashboardPage() {
         </div>
       ) : null}
 
-      {/* الشريط الزمني: أسفل الخريطة بين الطبقة اليمنى ولوحة التفاصيل؛ يختفي على الجوال عند فتح التفاصيل */}
+      {/* Timeline: at the bottom of the map between the right layer and the details panel; hidden on mobile when details are open */}
       {range && !(selId && !desktop) ? (
         <div
           className={`pointer-events-none absolute inset-x-3 bottom-[68px] z-[650] flex justify-center transition-[inset] duration-200 ease-out motion-reduce:transition-none lg:start-[380px] lg:bottom-7 ${

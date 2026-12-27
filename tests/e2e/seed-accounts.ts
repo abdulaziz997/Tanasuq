@@ -1,4 +1,4 @@
-/** ينشئ حسابات الاختبار في قاعدة E2E المعزولة المحددة بـ TANASEQ_DB. لا يُستخدم على بيانات العرض. */
+/** Creates the test accounts in the isolated E2E database set by TANASEQ_DB. Not for use on demo data. */
 import path from 'node:path';
 import { createAccounts } from '../../backend/auth.js';
 import { createRepository, openDatabase, readSeedFiles } from '../../backend/db.js';

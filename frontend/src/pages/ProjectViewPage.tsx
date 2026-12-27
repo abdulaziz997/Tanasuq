@@ -13,7 +13,7 @@ import { confirmLeave, href, useRoute } from '../router';
 import { useSession } from '../session';
 import { T } from '../i18n';
 
-/** صفحة المشروع: البيانات والموقع والمواعيد والقيود والتنبيهات والمستندات والسجل، كلٌّ حسب الصلاحية. */
+/** Project page: data, location, schedule, constraints, alerts, documents and log, each according to permissions. */
 export function ProjectViewPage() {
   const { params } = useRoute();
   const id = params.get('id') ?? '';
@@ -242,7 +242,7 @@ export function ProjectViewPage() {
 }
 
 function BackLink() {
-  // الرجوع بسجل المتصفح يحفظ فلاتر صفحة المشاريع؛ وإلا رابط مباشر
+  // Going back through browser history keeps the projects page filters; otherwise a direct link
   return (
     <a
       href={href('/projects')}

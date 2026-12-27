@@ -1,8 +1,8 @@
 /**
- * اختبارات تدقيق للعرض على لجنة التدريب.
- * كلها على قواعد مؤقتة في مجلد النظام المؤقت (لا تلمس database/tanaseq.db ولا الحسابات الحقيقية).
- * المحاور: حفظ البيانات بعد إعادة التشغيل، صلاحيات الأدوار، التواريخ غير الصحيحة،
- * كشف التعارض، والتعامل مع تعطل Gemini.
+ * Audit tests for the presentation to the training committee.
+ * All run on temporary databases in the system temp directory (database/tanaseq.db and real accounts are untouched).
+ * Areas: data persistence after restart, role permissions, invalid dates,
+ * conflict detection, and handling Gemini failures.
  */
 import { ApiError } from '@google/genai';
 import type { Server } from 'node:http';
@@ -21,7 +21,7 @@ const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   await app?.close();
   app = null;
-  for (const c of cleanups.splice(0).reverse()) await c(); // الإغلاق قبل حذف المجلد
+  for (const c of cleanups.splice(0).reverse()) await c(); // Close before deleting the directory
 });
 
 async function as(user: keyof typeof PASSWORDS, gemini: GeminiClient | null = null) {
@@ -76,11 +76,11 @@ describe('1) حفظ البيانات في SQLite بعد إعادة التشغي�
       return { ...opened, base, close };
     }
 
-    // التشغيل الأول: قاعدة جديدة → كل الترحيلات وبيانات العرض
+    // First run: new database → all migrations and demo data
     const first = await boot();
     expect(first.applied).toEqual([1, 2, 3, 4]);
     await createAccounts(first.db).create({ username: 'admin', display_name: 'مسؤول', password: PASSWORDS.admin, role: 'admin', agency_id: null });
-    // كلمة المرور مخزنة كـ bcrypt hash فقط
+    // The password is stored only as a bcrypt hash
     const hash = (first.db.prepare('SELECT password_hash FROM users').get() as { password_hash: string }).password_hash;
     expect(hash).toMatch(/^\$2[aby]\$10\$/);
     expect(hash).not.toContain(PASSWORDS.admin);
@@ -93,19 +93,19 @@ describe('1) حفظ البيانات في SQLite بعد إعادة التشغي�
     expect(created.body).toMatchObject({ project_id: 'P50', agency: 'جهة الكهرباء', requires_excavation: 'yes' });
     await first.close();
 
-    // التشغيل الثاني على الملف نفسه
+    // Second run on the same file
     const second = await boot();
     cleanups.push(second.close);
     expect(second.applied).toEqual([]);
     expect(second.backupPath).toBeNull();
-    // الجلسة محفوظة في جدول sessions فتبقى صالحة بعد إعادة التشغيل
+    // The session is stored in the sessions table, so it stays valid after a restart
     const c2 = client(second.base);
     c2.cookieValue = c.cookie;
     expect((await c2.get('/auth/me')).status).toBe(200);
     const list = (await c2.get('/projects')).body as { project_id: string; start_date: string; end_date: string; notes?: string }[];
     expect(list).toHaveLength(13);
     expect(list.find((p) => p.project_id === 'P50')).toMatchObject({ start_date: '2027-03-05', end_date: '2027-03-12', notes: 'ملاحظة اختبار' });
-    // السجل ورقم المراجعة
+    // The audit log and the revision number
     const audit = second.db.prepare(`SELECT action, entity_id FROM audit_log WHERE action='project_created'`).all();
     expect(audit).toEqual([{ action: 'project_created', entity_id: 'P50' }]);
     expect((second.db.prepare(`SELECT value FROM metadata WHERE key='data_revision'`).get() as { value: string }).value).toBe('2');
@@ -130,12 +130,12 @@ describe('2) صلاحيات الأدوار تُفرض في الخادم', () => 
     expect(projects.find((p) => p.project_id === 'P01')).toMatchObject({ editable: true });
     const p02 = projects.find((p) => p.project_id === 'P02')!;
     expect(p02.editable).toBe(false);
-    expect(p02.notes).toBeUndefined(); // ملاحظات جهة أخرى محجوبة
+    expect(p02.notes).toBeUndefined(); // Another agency's notes are hidden
 
     expect((await water.put('/projects/P02', { ...project({ project_id: 'P02', agency: undefined }), work_type: 'lighting' })).status).toBe(403);
     expect((await water.del('/projects/P02')).status).toBe(403);
     expect((await water.post('/projects', project({ agency: 'جهة الإنارة' }))).status).toBe(403);
-    // إنشاء مشروع لجهته يُسند تلقائيًا لجهته
+    // A project created by a user is assigned to their agency automatically
     const own = await water.post('/projects', { ...project({ project_id: 'P60', work_type: 'water', road_segment_id: 'S06', start_date: '2027-06-01', end_date: '2027-06-05' }), agency: undefined });
     expect(own.status).toBe(201);
     expect(own.body.agency).toBe('جهة المياه');
@@ -143,10 +143,10 @@ describe('2) صلاحيات الأدوار تُفرض في الخادم', () => 
     expect((await water.get('/accounts')).status).toBe(403);
     expect((await water.post('/reset', { confirm: true })).status).toBe(403);
     expect((await water.put('/alerts/P01|P02|SIMULTANEOUS/status', { status: 'coordinated' })).status).toBe(403);
-    // التنبيهات: ما يشمل جهته فقط
+    // Alerts: only those involving the user's agency
     const alerts = (await water.get('/conflicts')).body as { key: string }[];
     expect(alerts.map((a) => a.key)).toEqual(['P01|P02|SIMULTANEOUS']);
-    // يمكنه إضافة ملاحظة على تنبيه يخص جهته
+    // The user can add a note to an alert that concerns their agency
     expect((await water.post('/alerts/P01|P02|SIMULTANEOUS/notes', { text: 'سنراجع الموعد' })).status).toBe(201);
   });
 
@@ -155,7 +155,7 @@ describe('2) صلاحيات الأدوار تُفرض في الخادم', () => 
     expect(((await admin.get('/conflicts')).body as unknown[]).length).toBe(3);
     expect((await admin.put('/alerts/P01|P02|SIMULTANEOUS/status', { status: 'in_review' })).body.review_status).toBe('in_review');
     expect((await admin.get('/accounts')).status).toBe(200);
-    // قائمة الحسابات لا تحتوي كلمات مرور أو hashes
+    // The accounts list contains no passwords or hashes
     expect((await admin.get('/accounts')).text).not.toContain('password_hash');
   });
 });
@@ -178,7 +178,7 @@ describe('3) التواريخ غير الصحيحة تُرفض قبل الحفظ
   it('تعديل مشروع بتاريخ غير صالح يُرفض ويبقى المشروع كما هو، والمحاكاة ترفضه أيضًا', async () => {
     const admin = await as('admin');
     const before = (await admin.get('/projects/P01')).body.project;
-    const r = await admin.put('/projects/P01', { ...before, start_date: '2027-02-29' }); // 2027 ليست كبيسة
+    const r = await admin.put('/projects/P01', { ...before, start_date: '2027-02-29' }); // 2027 is not a leap year
     expect(r.status).toBe(400);
     expect((await admin.get('/projects/P01')).body.project.start_date).toBe(before.start_date);
     expect((await admin.post('/simulate', { projectId: 'P01', startDate: '2027-01-20', endDate: '2027-01-10' })).status).toBe(400);
@@ -200,22 +200,22 @@ describe('4) كشف التعارض يُعاد حسابه بعد كل تغيير'
     const keys = async () => ((await admin.get('/conflicts')).body as { key: string }[]).map((a) => a.key);
     expect(await keys()).toHaveLength(3);
 
-    // المعاينة قبل الحفظ لا تكتب شيئًا
+    // The preview before saving writes nothing
     const preview = await admin.post('/projects/preview', project());
     expect(preview.body.added.map((c: { key: string }) => c.key)).toEqual(['P07|P50|SIMULTANEOUS']);
     expect(await keys()).toHaveLength(3);
 
-    // P07 مياه على S04 من 03-01 إلى 03-10؛ P50 من 03-05 إلى 03-12 → تداخل 6 أيام (الحدان مشمولان)
+    // P07 water on S04 from 03-01 to 03-10; P50 from 03-05 to 03-12 → 6-day overlap (both bounds inclusive)
     await admin.post('/projects', project());
     const sim = ((await admin.get('/conflicts')).body as { key: string; overlap_days: number; priority: string }[]).find((a) => a.key === 'P07|P50|SIMULTANEOUS');
     expect(sim).toMatchObject({ overlap_days: 6, priority: 'high' });
 
-    // بعد يوم واحد من نهاية P07 وجهتان مختلفتان وكلاهما حفر → فرصة تنسيق
+    // One day after P07 ends, different agencies and both excavating → coordination opportunity
     await admin.put('/projects/P50', project({ start_date: '2027-03-11', end_date: '2027-03-20' }));
     const coord = ((await admin.get('/conflicts')).body as { key: string; gap_days: number }[]).find((a) => a.key.includes('P50'));
     expect(coord).toMatchObject({ key: 'P07|P50|COORDINATION', gap_days: 1 });
 
-    // فاصل أكبر من 30 يومًا عن P07 وعن P09 → لا تنبيه
+    // A gap of more than 30 days from both P07 and P09 → no alert
     await admin.put('/projects/P50', project({ start_date: '2027-05-01', end_date: '2027-05-05' }));
     expect((await keys()).some((k) => k.includes('P50'))).toBe(false);
     expect(await keys()).toHaveLength(3);
@@ -223,7 +223,7 @@ describe('4) كشف التعارض يُعاد حسابه بعد كل تغيير'
 
   it('حدود نافذة إعادة الحفر بعد السفلتة: 90 يومًا تنبيه، 91 يومًا لا', async () => {
     const admin = await as('admin');
-    // P03 سفلتة على S02 تنتهي 2027-01-10
+    // P03 asphalting on S02 ends 2027-01-10
     await admin.post('/projects', project({ project_id: 'P51', agency: 'جهة الاتصالات', work_type: 'telecom', road_segment_id: 'S02', start_date: '2027-04-10', end_date: '2027-04-15' }));
     const hit = ((await admin.get('/conflicts')).body as { key: string; gap_days: number }[]).find((a) => a.key === 'P03|P51|REWORK_RISK');
     expect(hit?.gap_days).toBe(90);
@@ -269,10 +269,10 @@ describe('5) تعطل Gemini لا يوقف النظام', () => {
     expect(r.body.source).toBe('demo');
     expect(r.body.notice).toContain(hint);
     expect(r.body.summary).toContain('P01');
-    expect(r.body.options.length).toBeGreaterThan(0); // البدائل من المحرك لا من النموذج
+    expect(r.body.options.length).toBeGreaterThan(0); // The alternatives come from the engine, not the model
     expect(g.calls).toBe(1);
     expect((await admin.get('/projects')).text).toBe(before);
-    // بقية النظام يعمل
+    // The rest of the system works
     expect(((await admin.get('/conflicts')).body as unknown[]).length).toBe(3);
   });
 

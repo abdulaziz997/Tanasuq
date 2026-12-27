@@ -49,7 +49,7 @@ describe('migrations والنسخ الاحتياطي', () => {
     expect(repo.getProject('P07')?.notes).toBe('ملاحظة أضافها المستخدم');
     expect(repo.getProject('P99')?.agency).toBe('جهة جديدة تجريبية');
     expect(repo.getProject('P01')?.agency).toBe('جهة المياه');
-    // الترحيل 3: قيم العرض المعروفة فقط، وما عداها «غير محدد» دون تخمين
+    // Migration 3: known demo values only; everything else is "not specified", without guessing
     expect(repo.getProject('P01')?.requires_excavation).toBe('yes');
     expect(repo.getProject('P02')?.requires_excavation).toBe('no');
     expect(repo.getProject('P99')?.requires_excavation).toBe('unknown');
@@ -72,7 +72,7 @@ describe('migrations والنسخ الاحتياطي', () => {
   it('الترحيل 4 يزيل «تجريبي» من أسماء العرض المطابقة فقط ويحفظ ما عدّله المستخدم', async () => {
     const v3 = new Database(dbPath);
     runMigrations(v3, seed, 3);
-    // محاكاة قاعدة قديمة بأسماء العرض السابقة
+    // Simulates an old database with the previous demo names
     v3.prepare(`UPDATE agencies SET name = 'جهة المياه التجريبية' WHERE name = 'جهة المياه'`).run();
     v3.prepare(`UPDATE road_segments SET segment_name = 'المقطع التجريبي 1' WHERE road_segment_id = 'S01'`).run();
     v3.prepare(`UPDATE projects SET project_name = 'تمديد مياه تجريبي' WHERE project_id = 'P01'`).run();

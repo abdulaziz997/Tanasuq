@@ -2,13 +2,13 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { T } from './i18n';
 
 /**
- * موجّه hash داخلي: تنقل دون إعادة تحميل، وروابط مباشرة، والرجوع/التقدم من المتصفح.
- * حالة الفلاتر تُحفظ في query الرابط نفسه، فتبقى عند الرجوع من تفاصيل مشروع.
+ * Internal hash router: navigation without reloads, direct links, and browser back/forward.
+ * Filter state is kept in the URL query itself, so it survives returning from a project's details.
  */
 export interface Route {
   path: string;
   params: URLSearchParams;
-  /** مفتاح ثابت للرابط الكامل (للمقارنة والحركة) */
+  /** Stable key for the full URL (for comparison and animation) */
   key: string;
 }
 
@@ -26,7 +26,7 @@ const notify = () => {
 };
 window.addEventListener('hashchange', notify);
 
-/* ---------- حماية التعديلات غير المحفوظة ---------- */
+/* ---------- Unsaved changes protection ---------- */
 const dirty = new Set<string>();
 export function setUnsaved(id: string, isDirty: boolean) {
   if (isDirty) dirty.add(id);
@@ -42,7 +42,7 @@ export function confirmLeave(): boolean {
 window.addEventListener('beforeunload', (e) => {
   if (hasUnsaved()) e.preventDefault();
 });
-// الروابط الداخلية تمر عبر التأكيد قبل الانتقال
+// Internal links go through confirmation before navigating
 document.addEventListener(
   'click',
   (e) => {
@@ -79,7 +79,7 @@ export function navigate(path: string, params?: Record<string, string | null | u
 
 export const href = (path: string, params?: Record<string, string | null | undefined>) => `#${build(path, params)}`;
 
-/** يحدّث معامل query في الرابط الحالي دون إضافة خطوة للسجل (للفلاتر والبحث) */
+/** Updates a query parameter in the current URL without adding a history entry (for filters and search) */
 function replaceParam(key: string, value: string) {
   const r = read();
   const p = new URLSearchParams(r.params);
@@ -90,7 +90,7 @@ function replaceParam(key: string, value: string) {
   notify();
 }
 
-/** حالة مرتبطة بالرابط: تبقى عند التنقل للتفاصيل ثم الرجوع */
+/** URL-bound state: survives navigating to details and back */
 export function useQueryState(key: string): [string, (v: string) => void] {
   const route = useRoute();
   const value = route.params.get(key) ?? '';
@@ -98,7 +98,7 @@ export function useQueryState(key: string): [string, (v: string) => void] {
   return [value, set];
 }
 
-/** يحدّث عدة معاملات معًا دون خطوة جديدة في السجل؛ القيمة الفارغة تحذف المعامل */
+/** Updates several parameters at once without a new history entry; an empty value removes the parameter */
 export function replaceQuery(updates: Record<string, string | null | undefined>) {
   const r = read();
   const p = new URLSearchParams(r.params);

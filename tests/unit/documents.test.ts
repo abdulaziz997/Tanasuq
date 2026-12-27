@@ -1,6 +1,6 @@
 /**
- * «إضافة مشروع من مستند» عبر Gemini — دون شبكة: Gemini مبرمج (scriptedGemini) أو مزوّد الاختبار الوهمي.
- * كل الاختبارات على قاعدة مؤقتة (startTestApp) ولا تلمس database/tanaseq.db.
+ * "Add a project from a document" via Gemini, without a network: scripted Gemini (scriptedGemini) or the mock test provider.
+ * All tests run on a temporary database (startTestApp) and do not touch database/tanaseq.db.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -47,7 +47,7 @@ async function makePdf(pages: (string | null)[]) {
   return doc.save();
 }
 
-/** رد استخراج بصيغة Gemini: الحقول غير المذكورة null */
+/** Extraction reply in Gemini's format: unmentioned fields are null */
 function extractionReply(fields: Partial<Record<string, [string | null, string | null]>>, constraints: object[] = []) {
   const names = ['project_name', 'agency_candidate', 'work_type', 'requires_excavation', 'location_text', 'road_segment_candidate', 'start_date', 'end_date', 'notes'];
   return JSON.stringify({
@@ -57,7 +57,7 @@ function extractionReply(fields: Partial<Record<string, [string | null, string |
   });
 }
 
-/* ---------------- قراءة الملفات ---------------- */
+/* ---------------- Reading files ---------------- */
 
 describe('قراءة المستندات', () => {
   it('TXT عربي بترميز UTF-8 مع BOM', async () => {
@@ -74,7 +74,7 @@ describe('قراءة المستندات', () => {
 
   it('PDF ممسوح (صفحة بلا نص) يُقبل للقراءة الضوئية بدل الرفض', async () => {
     expect(await readDocumentPages('scan.pdf', Buffer.from(await makePdf([null, null])))).toMatchObject({ scanned: true, ocr_reason: 'scanned', page_count: 2, pages: [] });
-    // صفحة نصية وأخرى ممسوحة: يُقرأ الملف كله ضوئيًا حتى لا يضيع جزء منه
+    // One text page and one scanned page: the whole file goes through OCR so no part is lost
     expect(await readDocumentPages('mixed.pdf', Buffer.from(await makePdf(['Project: text page one.', null])))).toMatchObject({ scanned: true });
     expect(await readDocumentPages('E.pdf', demo('E_scanned_water_letter.pdf'))).toMatchObject({ scanned: true, ocr_reason: 'scanned', page_count: 1 });
   });
@@ -95,7 +95,7 @@ describe('قراءة المستندات', () => {
   });
 });
 
-/* ---------------- التحقق من رد النموذج ---------------- */
+/* ---------------- Model reply validation ---------------- */
 
 describe('التحقق من مخرجات Gemini على الخادم', () => {
   const ctx = { segments: SEGMENTS, projectIds: new Set(['P01']) };
@@ -131,7 +131,7 @@ describe('التحقق من مخرجات Gemini على الخادم', () => {
     expect(r.fields.start_date).toMatchObject({ status: 'needs_confirmation', value: 'منتصف مارس 2027' });
     expect(r.fields.end_date.status).toBe('needs_confirmation');
     expect(r.fields.requires_excavation).toMatchObject({ status: 'not_mentioned', value: null });
-    // الجهة تُنقل كما وردت، ولا تُطابق بجهة موجودة على الخادم
+    // The agency is passed through as received and is not matched to an existing agency on the server
     expect(r.fields.agency_candidate).toMatchObject({ value: 'إدارة المياه', status: 'found' });
   });
 
@@ -142,7 +142,7 @@ describe('التحقق من مخرجات Gemini على الخادم', () => {
     expect(byId.fields.road_segment_candidate.status).toBe('found');
     const vague = run({ road_segment_candidate: ['S04', 'بجوار السوق'] }, ['الموقع: بجوار السوق.']);
     expect(vague.fields.road_segment_candidate.status).toBe('needs_confirmation');
-    // «المقطع 1» لا يطابق داخل «المقطع 12»
+    // "Segment 1" does not match inside "Segment 12"
     const prefix = run({ road_segment_candidate: ['S01', 'على المقطع 12'] }, ['على المقطع 12 شمالًا.']);
     expect(prefix.fields.road_segment_candidate.status).toBe('needs_confirmation');
     const unknown = run({ road_segment_candidate: ['S99', 'المقطع S99'] }, ['المقطع S99.']);
@@ -161,7 +161,7 @@ describe('التحقق من مخرجات Gemini على الخادم', () => {
   });
 });
 
-/* ---------------- الرحلة عبر API ---------------- */
+/* ---------------- The journey through the API ---------------- */
 
 const editsFrom = (d: { extraction: { fields: Record<string, { value: string | null } | undefined> } }, over: Partial<DraftEdits> = {}): DraftEdits => ({
   project_id: 'P20',
@@ -203,12 +203,12 @@ describe('رحلة ملف ممسوح عبر Gemini: رفع ← قراءة ضوئ
       const water = await as('water');
       const before = { projects: await projectCount(water), alerts: ((await water.get('/conflicts')).body as unknown[]).length };
 
-      // 1) الرفع: يُقبل الممسوح ويُعلَّم للقراءة الضوئية
+      // 1) Upload: a scanned file is accepted and flagged for OCR
       const up = await upload(water, 'E_scanned_water_letter.pdf', pdf);
       expect(up.status).toBe(201);
       expect(up.body).toMatchObject({ scanned: true, ocr_reason: 'scanned', page_count: 1 });
 
-      // 2) التحليل: قراءة ضوئية ثم استخراج، والنتيجة مسودة فقط
+      // 2) Analysis: OCR then extraction, and the result is only a draft
       const res = await water.post(`/documents/${up.body.document_id}/analyze`);
       expect(res.status).toBe(201);
       const draft = res.body;
@@ -227,12 +227,12 @@ describe('رحلة ملف ممسوح عبر Gemini: رفع ← قراءة ضوئ
       expect(draft.extraction.fields.requires_excavation).toMatchObject({ value: 'yes', status: 'found' });
       expect(draft.extraction.fields.start_date.note).toMatch(/قراءة ضوئية/);
       expect(draft.extraction.constraints).toEqual([expect.objectContaining({ type: 'fixed_schedule', status: 'found' })]);
-      // لا حفظ تلقائي
+      // No automatic saving
       expect(await projectCount(water)).toBe(before.projects);
-      // النص المقروء محفوظ ويُعرض موسومًا
+      // The OCR text is stored and shown as labelled
       expect((await water.get(`/documents/${up.body.document_id}/text`)).body).toMatchObject({ source: 'ocr', pages: [expect.stringContaining('المقطع 5')] });
 
-      // 3) التعديل والمعاينة: الموظف يعدّل الاسم ويؤكد القيد
+      // 3) Edit and preview: the employee edits the name and confirms the constraint
       const edits = editsFrom(draft, {
         project_id: 'P30',
         project_name: 'توصيل خط مياه فرعي (مراجَع)',
@@ -240,27 +240,27 @@ describe('رحلة ملف ممسوح عبر Gemini: رفع ← قراءة ضوئ
       });
       await water.put(`/drafts/${draft.draft_id}`, edits);
       const preview = (await water.post(`/drafts/${draft.draft_id}/preview`, edits)).body;
-      // P08 كهرباء حفر على S05 حتى 2027-03-10؛ P30 يبدأ 2027-03-15 → فرصة تنسيق بفاصل 5 أيام
+      // P08 electricity excavation on S05 until 2027-03-10; P30 starts 2027-03-15 → coordination opportunity with a 5-day gap
       expect(preview.added).toEqual([expect.objectContaining({ key: 'P08|P30|COORDINATION', gap_days: 5 })]);
       expect(await projectCount(water)).toBe(before.projects);
 
-      // 4) الحفظ: مرة واحدة حتى مع التكرار
+      // 4) Save: only once, even when repeated
       expect((await water.post(`/drafts/${draft.draft_id}/commit`, edits)).body).toEqual({ project_id: 'P30', already_committed: false });
       expect((await water.post(`/drafts/${draft.draft_id}/commit`, edits)).body).toEqual({ project_id: 'P30', already_committed: true });
 
-      // 5) ظهور المشروع والتنبيه
+      // 5) The project and the alert appear
       const details = (await water.get('/projects/P30')).body;
       expect(details.project).toMatchObject({ project_name: 'توصيل خط مياه فرعي (مراجَع)', agency: 'جهة المياه', requires_excavation: 'yes', road_segment_id: 'S05' });
       expect(details.constraints).toEqual([expect.objectContaining({ type: 'fixed_schedule', source_excerpt: expect.stringContaining('ثابت') })]);
       const alerts = (await water.get('/conflicts')).body as { key: string }[];
       expect(alerts.length).toBe(before.alerts + 1);
       expect(alerts.map((a) => a.key)).toContain('P08|P30|COORDINATION');
-      // مسار الإضافة نفسه: سجل project_created، ثم أثر المستند
+      // Same add path: a project_created entry, then the document trace
       const audit = app.db.prepare(`SELECT action FROM audit_log WHERE entity_id = 'P30' ORDER BY id`).all() as { action: string }[];
       expect(audit.map((a) => a.action)).toEqual(['project_created', 'project_created_from_document']);
       expect(app.db.prepare(`SELECT status, committed_project_id FROM drafts WHERE draft_id = ?`).get(draft.draft_id)).toEqual({ status: 'committed', committed_project_id: 'P30' });
 
-      // إعادة تحليل الملف نفسه لا تعيد القراءة الضوئية
+      // Re-analyzing the same file does not repeat OCR
       await water.post(`/documents/${up.body.document_id}/analyze`);
       expect(gemini.calls).toHaveLength(3);
       expect(gemini.calls[2]!.files).toBeUndefined();
@@ -281,7 +281,7 @@ describe('رحلة ملف ممسوح عبر Gemini: رفع ← قراءة ضوئ
       expect(up.body).toMatchObject({ scanned: true, ocr_reason: 'unreliable_text' });
       const draft = (await admin.post(`/documents/${up.body.document_id}/analyze`)).body;
       expect(gemini.calls[0]!.files?.[0]?.mimeType).toBe('application/pdf');
-      // النص المقلوب لا يصل إلى الاستخراج
+      // Reversed text never reaches extraction
       expect(gemini.calls[1]!.prompt).not.toMatch(/04-03-2027/);
       expect(draft.extraction.fields.project_name.status).toBe('found');
     } finally {

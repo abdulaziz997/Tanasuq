@@ -31,23 +31,23 @@ interface DocRow {
   stored_name: string;
 }
 
-/** نص الصفحة أقل من هذا (دون مسافات) يعني أنها صورة ممسوحة */
+/** Page text shorter than this (excluding whitespace) means the page is a scanned image */
 const MIN_PAGE_TEXT = 10;
 
 export interface ReadDocument {
   mime: string;
-  /** نص الصفحات؛ فارغ للملف الممسوح حتى تتم قراءته ضوئيًا عند التحليل */
+  /** Page text; empty for a scanned file until OCR runs during analysis */
   pages: string[];
   page_count: number;
-  /** PDF يُقرأ ضوئيًا عبر Gemini عند التحليل بدل طبقة نصه */
+  /** The PDF is read by OCR via Gemini during analysis instead of using its text layer */
   scanned: boolean;
-  /** السبب: صفحات بلا نص (ممسوح)، أو طبقة نص عربية مشوهة (أشكال عرض وترتيب معكوس) لا يُعتمد عليها */
+  /** Reason: pages without text (scanned), or an unreliable garbled Arabic text layer (presentation forms in reversed order) */
   ocr_reason: 'scanned' | 'unreliable_text' | null;
 }
 
 /**
- * طبقة نص عربية مشوهة: كثير من ملفات PDF العربية تخزن الحروف بأشكال العرض (U+FB50–U+FEFF)
- * وبترتيب بصري معكوس، فيخرج النص مقلوبًا (مثل 2027-03-04 ← 04-03-2027). لا نستخرج منها مباشرة.
+ * Garbled Arabic text layer: many Arabic PDFs store letters as presentation forms (U+FB50–U+FEFF)
+ * in reversed visual order, so the text comes out backwards (e.g. 2027-03-04 becomes 04-03-2027). We never extract from it directly.
  */
 export function isUnreliableArabicText(pages: string[]): boolean {
   const all = pages.join('');
@@ -56,7 +56,7 @@ export function isUnreliableArabicText(pages: string[]): boolean {
   return forms >= 20 && forms / (forms + base) >= 0.15;
 }
 
-/** يقرأ PDF أو TXT. الممسوح ضوئيًا يُقبل ويُعلَّم للقراءة الضوئية. يرفض المشفر والكبير والنوع غير المسموح برسالة واضحة. */
+/** Reads PDF or TXT. Scanned files are accepted and flagged for OCR. Encrypted, oversized and unsupported files are rejected with a clear message. */
 export async function readDocumentPages(filename: string, buf: Buffer): Promise<ReadDocument> {
   if (buf.length === 0) throw new UnsupportedDocumentError(L('الملف فارغ.', 'The file is empty.'));
   if (buf.length > MAX_DOC_BYTES) throw new UnsupportedDocumentError(L('حجم الملف أكبر من 5 ميجابايت.', 'The file is larger than 5 MB.'));
@@ -78,7 +78,7 @@ export async function readDocumentPages(filename: string, buf: Buffer): Promise<
     if (pdf.numPages > MAX_DOC_PAGES) throw new UnsupportedDocumentError(L(`عدد صفحات الملف ${pdf.numPages} أكبر من الحد (${MAX_DOC_PAGES} صفحة).`, `The file has ${pdf.numPages} pages, more than the limit (${MAX_DOC_PAGES}).`));
     const { text } = await extractText(pdf, { mergePages: false });
     pages = (text as string[]).map((t) => t.replace(/\s+\n/g, '\n').trim());
-    // صفحة واحدة بلا نص تكفي لاعتبار الملف ممسوحًا: القراءة الضوئية تغطي كل الصفحات فلا يضيع جزء منه
+    // One page without text is enough to treat the file as scanned: OCR covers every page, so no part is lost
     if (pages.some((p) => p.replace(/\s/g, '').length < MIN_PAGE_TEXT)) {
       return { mime, pages: [], page_count: pdf.numPages, scanned: true, ocr_reason: 'scanned' };
     }
@@ -90,7 +90,7 @@ export async function readDocumentPages(filename: string, buf: Buffer): Promise<
     if (buf.includes(0)) throw new UnsupportedDocumentError(L('الملف ليس نصًا صالحًا.', 'The file is not valid text.'));
     let text: string;
     try {
-      // TextDecoder يحذف BOM افتراضيًا (ignoreBOM=false)
+      // TextDecoder strips the BOM by default (ignoreBOM=false)
       text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
     } catch {
       throw new UnsupportedDocumentError(L('ترميز الملف ليس UTF-8. احفظه بترميز UTF-8 ثم أعد الرفع.', 'The file is not UTF-8. Save it as UTF-8 and upload again.'));
@@ -106,14 +106,14 @@ export async function readDocumentPages(filename: string, buf: Buffer): Promise<
   return { mime, pages, page_count: pages.length, scanned: false, ocr_reason: null };
 }
 
-/** ملف نص الصفحات المخزن بجانب المستند: مصدره نص الملف أو قراءة ضوئية أو بانتظارها */
+/** Page text file stored next to the document: sourced from the file text, from OCR, or still awaiting OCR */
 interface StoredPages {
   pages: string[];
   source: 'text' | 'ocr' | 'pending_ocr';
 }
 
 export function createDocumentsService(services: Services, opts: { privateDir: string; extractor: () => JsonModel | null }) {
-  // تحليل واحد قيد التنفيذ لكل مستخدم، وحد في الدقيقة (يحمي حصة Gemini)
+  // One analysis in flight per user, plus a per-minute limit (protects the Gemini quota)
   const inFlight = new Set<number | string>();
   const recent = new Map<number | string, number[]>();
   const MAX_ANALYSES_PER_MINUTE = 20;
@@ -151,14 +151,14 @@ export function createDocumentsService(services: Services, opts: { privateDir: s
 
   function requireDoc(actor: Actor, id: string): DocRow {
     const doc = stmts.getDoc.get(id) as DocRow | undefined;
-    // 404 حتى لا يُكشف وجود مستند جهة أخرى
+    // 404 so the existence of another agency's document is not revealed
     if (!doc || !canSeeDoc(actor, doc)) throw new NotFoundError(L('المستند غير موجود.', 'Document not found.'));
     return doc;
   }
   const pagesFile = (doc: DocRow) => path.join(dir, `${doc.stored_name}.pages.json`);
   function pagesOf(doc: DocRow): StoredPages {
     const data = JSON.parse(readFileSync(pagesFile(doc), 'utf8')) as string[] | StoredPages;
-    // ملفات أقدم: مصفوفة نصوص من طبقة نص الملف
+    // Older files: an array of texts from the file's text layer
     return Array.isArray(data) ? { pages: data, source: 'text' } : data;
   }
 
@@ -197,7 +197,7 @@ export function createDocumentsService(services: Services, opts: { privateDir: s
     };
   }
 
-  /** يتحقق من تعديلات المسودة ويعيد المشروع والقيود الجاهزة للحفظ (لا يكتب شيئًا) */
+  /** Validates draft edits and returns the project and constraints ready to save (writes nothing) */
   function prepare(actor: Actor, d: DraftRow, edits: DraftEdits) {
     const extraction = JSON.parse(d.extraction_json) as ExtractionResult;
     let agencyId: number;
@@ -219,7 +219,7 @@ export function createDocumentsService(services: Services, opts: { privateDir: s
     const errors = services.repo.checkDraft(draft);
     if (hasErrors(errors)) throw new ValidationError(L('أكمل الحقول الناقصة أو صحّحها قبل الحفظ.', 'Complete or correct the missing fields before saving.'), errors);
     const project: Project = { ...toProject(draft), agency_id: agencyId, agency: agency.name };
-    // ما يُرسل إلى مسار إضافة المشروع (نفس التحقق والصلاحيات وإعادة الحساب)
+    // What is sent to the add-project path (same validation, permissions and recalculation)
     const body = {
       project_id: project.project_id,
       project_name: project.project_name,
@@ -253,7 +253,7 @@ export function createDocumentsService(services: Services, opts: { privateDir: s
       const { mime, pages, page_count, scanned, ocr_reason } = await readDocumentPages(safeName, buf);
       const id = randomUUID();
       const stored = randomUUID();
-      // مسار خاص خارج dist وخارج أي مجلد عام؛ الوصول عبر API بعد التحقق من الجهة
+      // Private path outside dist and any public directory; access goes through the API after an agency check
       writeFileSync(path.join(dir, `${stored}.bin`), buf);
       const storedPages: StoredPages = { pages, source: scanned ? 'pending_ocr' : 'text' };
       writeFileSync(path.join(dir, `${stored}.pages.json`), JSON.stringify(storedPages));
@@ -283,8 +283,8 @@ export function createDocumentsService(services: Services, opts: { privateDir: s
     },
 
     /**
-     * تحليل حقيقي عبر Gemini من الخادم: قراءة ضوئية للملف الممسوح (مرة واحدة)، ثم استخراج الحقول.
-     * ينشئ مسودة للمراجعة فقط ولا ينشئ مشروعًا. عند أي فشل لا تُنشأ مسودة ولا تُعرض بيانات بديلة.
+     * Real analysis via Gemini from the server: OCR for a scanned file (once), then field extraction.
+     * Creates a review draft only, never a project. On any failure, no draft is created and no substitute data is shown.
      */
     async analyze(actor: Actor, documentId: string): Promise<DraftView> {
       const model = opts.extractor();
@@ -334,7 +334,7 @@ export function createDocumentsService(services: Services, opts: { privateDir: s
       return view(actor, requireDraft(actor, id));
     },
 
-    /** معاينة التنبيهات التي سيضيفها المشروع قبل الحفظ (لا تمنع الحفظ) */
+    /** Previews the alerts the project would add before saving (does not block saving) */
     preview(actor: Actor, id: string, edits: DraftEdits) {
       const d = requireDraft(actor, id);
       const { project, withNew } = prepare(actor, d, edits);
@@ -345,14 +345,14 @@ export function createDocumentsService(services: Services, opts: { privateDir: s
       return { project_id: project.project_id, added: added.filter((c) => c.project_ids.includes(project.project_id)) };
     },
 
-    /** الحفظ النهائي: idempotent؛ تكرار الطلب لا يكرر المشروع. */
+    /** Final save: idempotent; repeating the request does not duplicate the project. */
     commit(actor: Actor, id: string, edits: DraftEdits) {
       const d = requireDraft(actor, id);
       if (d.status === 'committed') return { project_id: d.committed_project_id!, already_committed: true };
       if (d.status !== 'draft') throw new ConflictError(L('المسودة ملغاة.', 'The draft was discarded.'));
       const { project, constraints, body } = prepare(actor, d, edits);
-      // مسار إضافة المشروع نفسه: صلاحية الجهة والتحقق ومنع التكرار والسجل وإعادة حساب التنبيهات.
-      // تعليم المسودة والقيود المؤكدة تُكتب داخل transaction الإضافة نفسها.
+      // Same add-project path: agency permission, validation, duplicate prevention, audit log and alert recalculation.
+      // Marking the draft and writing the confirmed constraints happen inside the same insert transaction.
       services.createProject(actor, body, {
         within: (created) => {
           const info = stmts.commitDraft.run(created.project_id, id);

@@ -1,9 +1,9 @@
 /**
- * أمر إعداد محلي: ينشئ مسؤولًا ومستخدمَين تجريبيين من جهتين مختلفتين بكلمات مرور عشوائية.
- * تُعرض كلمات المرور مرة واحدة في الطرفية فقط، وتُخزّن hashes فقط. للتجربة المحلية فقط.
+ * Local setup command: creates an admin and two demo users from different agencies with random passwords.
+ * Passwords are shown once in the terminal only, and only their hashes are stored. For local trials only.
  *
- * npm run setup:accounts            ينشئ الحسابات إن لم توجد
- * npm run setup:accounts -- --reset يعيد توليد كلمات مرور حسابات العرض الموجودة
+ * npm run setup:accounts            creates the accounts if they do not exist
+ * npm run setup:accounts -- --reset regenerates passwords for the existing demo accounts
  */
 import { createAccounts, generatePassword } from './auth.js';
 import { loadEnvFile } from './config.js';

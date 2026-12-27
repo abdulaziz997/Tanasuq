@@ -33,14 +33,14 @@ export interface AppOptions {
   repo: Repository;
   sessionSecret: string;
   privateDir: string;
-  /** عميل Gemini لمساعد التنسيق وتحليل المستندات؛ null يعني وضع العرض وتحليل غير متاح */
+  /** Gemini client for the coordination assistant and document analysis; null means demo mode and no document analysis */
   gemini?: () => GeminiClient | null;
-  /** نموذج تحليل المستندات؛ افتراضيًا Gemini نفسه. يُستبدل بمزوّد وهمي موسوم في اختبارات المتصفح فقط */
+  /** Document analysis model; Gemini itself by default. Replaced with a labelled mock provider in browser tests only */
   documentAi?: () => JsonModel | null;
   clientDist?: string;
-  /** نشر عام خلف وسيط HTTPS: كوكي آمنة وحدود طلبات وترويسات أمان */
+  /** Public deployment behind an HTTPS proxy: secure cookies, rate limits and security headers */
   publicMode?: boolean;
-  /** أزرار الدخول السريع بحسابي العرض */
+  /** Quick sign-in buttons for the two demo accounts */
   demo?: boolean;
 }
 
@@ -55,7 +55,7 @@ function sendCsv(res: Response, filename: string, body: string) {
 }
 
 type Handler = (req: Request, res: Response) => unknown;
-/** يمرر أخطاء الدوال غير المتزامنة إلى معالج الأخطاء */
+/** Forwards errors from async handlers to the error handler */
 const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => {
   Promise.resolve(fn(req, res)).catch(next);
 };
@@ -66,7 +66,7 @@ export function createApp(opts: AppOptions) {
   const services = createServices(repo);
   const accounts = createAccounts(db);
   const publicMode = opts.publicMode ?? false;
-  // النسخة العامة لا تتصل بأي خدمة ذكاء اصطناعي، حتى لو ضُبط المفتاح على الخادم
+  // The public version never contacts any AI service, even if the key is set on the server
   const gemini = () => (publicMode ? null : (opts.gemini?.() ?? null));
   const documentAi = () => {
     if (publicMode) return null;
@@ -80,7 +80,7 @@ export function createApp(opts: AppOptions) {
 
   const app = express();
   app.disable('x-powered-by');
-  // وسيط واحد فقط (Railway) أمام الخادم في النشر العام
+  // Exactly one proxy (Railway) in front of the server in the public deployment
   app.set('trust proxy', publicMode ? 1 : false);
   if (publicMode) app.use(securityHeaders);
   const limits = publicMode ? publicLimits() : { general: [], signIn: [], assistant: [], bulk: [] };
@@ -91,28 +91,28 @@ export function createApp(opts: AppOptions) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     next();
   });
-  // فحص الجاهزية للاستضافة: دون جلسة ودون أي بيانات
+  // Readiness check for hosting: no session and no data
   api.get('/health', (_req, res) => {
     db.prepare('SELECT 1').get();
     res.json({ ok: true });
   });
-  // الحدود قبل قراءة الجسم حتى لا يُقرأ طلب مرفوض
+  // Limits run before body parsing so a rejected request is never read
   api.use(...limits.general, (_req, _res, next) => next());
   api.post(['/auth/login', '/auth/demo'], ...limits.signIn, (_req, _res, next) => next());
   api.post('/assistant/ask', ...limits.assistant, (_req, _res, next) => next());
-  // لا رفع لأي ملف في النسخة العامة، لأن تحليله موقوف فيها
+  // No file uploads in the public version, because analysis is disabled there
   if (publicMode) {
     api.post('/documents', (req, res) => langMiddleware(req, res, () => sendError(res, 503, { error: L('تحليل المستندات موقوف في النسخة العامة.', 'Document analysis is turned off in the public version.') })));
   }
   api.post(['/reset', '/projects/import'], ...limits.bulk, (_req, _res, next) => next());
-  // رفع المستندات نص خام محدود الحجم؛ بقية الطلبات JSON
+  // Document uploads are size-limited raw bodies; all other requests are JSON
   api.post('/documents', express.raw({ type: () => true, limit: MAX_DOC_BYTES + 1024 }));
   api.use(express.json({ limit: '3mb' }));
   api.use(publicMode ? sessionMiddleware(db, opts.sessionSecret, true) : sessionMiddleware(db, opts.sessionSecret));
-  // لغة الطلب (بعد قراءة الجسم والجلسة حتى لا يضيع سياقها في استدعاءات التدفق)
+  // Request language (set after body and session parsing so its context is not lost in stream callbacks)
   api.use(langMiddleware);
 
-  // الطلبات المعدِّلة يجب أن تكون JSON (عدا الرفع) — يمنع نماذج HTML العابرة
+  // Mutating requests must be JSON (except uploads), which blocks cross-site HTML forms
   api.use((req, res, next) => {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.path !== '/documents' && req.method !== 'DELETE' && !req.is('application/json')) {
       return sendError(res, 415, { error: L('نوع المحتوى يجب أن يكون application/json.', 'Content-Type must be application/json.') });
@@ -120,8 +120,8 @@ export function createApp(opts: AppOptions) {
     next();
   });
 
-  /* ---------- المصادقة ---------- */
-  /** يفتح جلسة جديدة للحساب؛ يستخدمها الدخول بكلمة المرور والدخول السريع معًا */
+  /* ---------- Authentication ---------- */
+  /** Opens a new session for the account; shared by password sign-in and quick sign-in */
   async function startSession(req: Request, res: Response, row: NonNullable<ReturnType<typeof accounts.raw>>) {
     await new Promise<void>((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
     req.session.userId = row.user_id;
@@ -142,7 +142,7 @@ export function createApp(opts: AppOptions) {
         return sendError(res, 429, { error: L('محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.', 'Too many attempts. Wait 15 minutes and try again.') });
       }
       const row = username ? accounts.rawByUsername(username) : null;
-      // نتحقق دائمًا لتوحيد زمن الاستجابة، ورسالة الخطأ عامة
+      // Always verify to keep response time uniform; the error message is generic
       const ok = await verifyPassword(password, row?.password_hash ?? '$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv');
       if (!row || !ok || row.active !== 1) {
         limiter.fail(ip, username);
@@ -154,7 +154,7 @@ export function createApp(opts: AppOptions) {
   );
 
   api.get('/auth/options', (_req, res) => res.json({ demo: opts.demo === true }));
-  // الدخول السريع: الخادم يختار حساب العرض، ولا تصل أي كلمة مرور إلى المتصفح
+  // Quick sign-in: the server picks the demo account, and no password ever reaches the browser
   api.post(
     '/auth/demo',
     wrap(async (req, res) => {
@@ -195,13 +195,13 @@ export function createApp(opts: AppOptions) {
       if (problem) return sendError(res, 400, { error: problem, fields: { new_password: problem } });
       await accounts.setPassword(row.user_id, req.body.new_password);
       services.audit(req.actor!, 'password_changed', 'user', String(row.user_id), [row.agency_id]);
-      // تغيير كلمة المرور يبطل كل الجلسات بما فيها الحالية
+      // Changing the password invalidates all sessions, including the current one
       req.session.destroy(() => res.json({ ok: true, relogin: true }));
     }),
   );
 
-  /* ---------- الحسابات (للمسؤول) ---------- */
-  // زائر العرض يرى حسابي العرض فقط، لا أسماء الحسابات الأخرى
+  /* ---------- Accounts (admin only) ---------- */
+  // Demo visitors see only the two demo accounts, not other account names
   api.get('/accounts', requireAdmin, (req, res) => res.json(accounts.list().filter((a) => !req.actor!.demo || isDemoUsername(a.username))));
   api.post(
     '/accounts',
@@ -223,7 +223,7 @@ export function createApp(opts: AppOptions) {
       const password = generatePassword();
       const id = await accounts.create({ username, display_name, password, role: role!, agency_id: role === 'admin' ? null : agency_id });
       services.audit(req.actor!, 'account_created', 'user', String(id), [agency_id], { username: { after: username }, role: { after: role } });
-      // كلمة المرور المؤقتة تُعرض مرة واحدة فقط في هذه الاستجابة ولا تُسجّل
+      // The temporary password is shown only once, in this response, and is never logged
       res.status(201).json({ account: accounts.get(id), temporary_password: password });
     }),
   );
@@ -277,14 +277,14 @@ export function createApp(opts: AppOptions) {
     }),
   );
 
-  /* ---------- البيانات المرجعية ---------- */
+  /* ---------- Reference data ---------- */
   api.get('/segments', (_req, res) => res.json(services.listSegments()));
   api.get('/agencies', (_req, res) => res.json(services.listAgencies()));
   api.get('/dashboard', (req, res) => res.json(services.dashboard(req.actor!)));
   api.get('/meta', (_req, res) => res.json({ data_revision: services.revision(), ai: aiStatus() }));
 
-  /* ---------- المشاريع ---------- */
-  // سقف لعدد المشاريع التي يضيفها زوار العرض العام
+  /* ---------- Projects ---------- */
+  // Cap on the number of projects public demo visitors can add
   const demoCapacity = (req: Request, res: Response, next: NextFunction) => {
     if (!req.actor!.demo) return next();
     const adding = typeof req.body?.csv === 'string' ? req.body.csv.trim().split('\n').length - 1 : 1;
@@ -317,14 +317,14 @@ export function createApp(opts: AppOptions) {
     res.json({ imported: services.resetDemo(req.actor!) });
   });
 
-  /* ---------- القيود ---------- */
+  /* ---------- Constraints ---------- */
   api.post('/projects/:id/constraints', (req, res) => res.status(201).json(services.addConstraint(req.actor!, String(req.params.id), req.body ?? {})));
   api.delete('/constraints/:id', express.json(), (req, res) => {
     services.removeConstraint(req.actor!, Number(req.params.id), req.body?.reason ?? req.query.reason);
     res.status(204).end();
   });
 
-  /* ---------- التنبيهات والمتابعة ---------- */
+  /* ---------- Alerts and follow-up ---------- */
   api.get('/conflicts', (req, res) => res.json(services.listAlerts(req.actor!)));
   api.get('/conflicts/export.csv', (req, res) => sendCsv(res, 'tanaseq-conflicts.csv', conflictsToCsv(services.listAlerts(req.actor!))));
   api.get('/alerts/:key', (req, res) => res.json(services.getAlert(req.actor!, String(req.params.key))));
@@ -332,7 +332,7 @@ export function createApp(opts: AppOptions) {
   api.post('/alerts/:key/notes', (req, res) => res.status(201).json(services.addAlertNote(req.actor!, String(req.params.key), req.body?.text)));
   api.get('/alerts/:key/report', (req, res) => res.json(services.report(req.actor!, String(req.params.key))));
 
-  /* ---------- المحاكاة والبدائل ---------- */
+  /* ---------- Simulation and alternatives ---------- */
   api.post('/simulate', (req, res) => {
     const { projectId, startDate, endDate, scenarioConstraints } = req.body ?? {};
     if (typeof projectId !== 'string' || typeof startDate !== 'string' || typeof endDate !== 'string') {
@@ -343,10 +343,10 @@ export function createApp(opts: AppOptions) {
   api.get('/projects/:id/options', (req, res) => res.json(services.findOptions(req.actor!, String(req.params.id), req.query.max_delay)));
   api.post('/scenarios/:id/apply', (req, res) => res.json(services.applyScenario(req.actor!, String(req.params.id))));
 
-  /* ---------- السجل ---------- */
+  /* ---------- Audit log ---------- */
   api.get('/audit', (req, res) => res.json(services.listAudit(req.actor!, Math.min(Number(req.query.limit) || 100, 500))));
 
-  /* ---------- المستندات والمسودات ---------- */
+  /* ---------- Documents and drafts ---------- */
   api.post(
     '/documents',
     wrap(async (req, res) => {
@@ -367,8 +367,8 @@ export function createApp(opts: AppOptions) {
     res.status(204).end();
   });
 
-  /* ---------- مساعد التنسيق ---------- */
-  // enabled/provider: تحليل المستندات عبر Gemini؛ assistant: مساعد التنسيق عبر Gemini أو وضع العرض
+  /* ---------- Coordination assistant ---------- */
+  // enabled/provider: document analysis via Gemini; assistant: coordination assistant via Gemini or demo mode
   function aiStatus() {
     const p = documentAi();
     const base = p ? { enabled: true, provider: p.kind, model: p.model } : { enabled: false, provider: null, model: null };
@@ -402,7 +402,7 @@ export function createApp(opts: AppOptions) {
     if (err instanceof AiUnavailableError) return sendError(res, 503, { error: err.message, ai: false });
     if (err instanceof ExtractionError) return sendError(res, err.status, { error: err.message });
     if (err instanceof GeminiError) {
-      // رسالة عامة واضحة دون تفاصيل داخلية أو مفاتيح
+      // A clear generic message without internal details or keys
       const status = { rate_limit: 429, timeout: 504, unavailable: 503, network: 503, auth: 502, model: 502, bad_response: 502 }[err.kind];
       const tail = L(' لم يُنشأ أي مشروع. أعد المحاولة لاحقًا أو أضف المشروع يدويًا.', ' No project was created. Try again later or add the project manually.');
       return sendError(res, status, { error: err.message + tail });

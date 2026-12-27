@@ -8,7 +8,7 @@ import { T } from '../i18n';
 
 export const MAX_QUESTION = 500;
 
-/** أسئلة البداية بلغة الواجهة (تُبنى وقت الرسم) */
+/** Starter questions in the UI language (built at render time) */
 const contextStarters = () => [
   { label: T.assistant.sExplain, text: T.assistant.sExplainQ },
   { label: T.assistant.sCompare, text: T.assistant.sCompareQ },
@@ -19,7 +19,7 @@ const generalStarters = () => [
   { label: T.assistant.sWhere, text: T.assistant.sWhereQ },
 ];
 
-/** حالة اتصال المساعد: «المساعد متصل» أو «وضع العرض» */
+/** Assistant connection state: "assistant connected" or "demo mode" */
 export function AssistantStatusBadge({ status }: { status: AssistantStatus }) {
   const live = status.mode === 'gemini';
   return (
@@ -36,7 +36,7 @@ export function AssistantStatusBadge({ status }: { status: AssistantStatus }) {
   );
 }
 
-/** رد المساعد: ملخص، نقاط، خطوات، ومعرفات المشاريع المعتمد عليها */
+/** Assistant reply: summary, points, steps and the IDs of the projects it relies on */
 export function AssistantAnswerView({ answer, showOptions = true }: { answer: AssistantAnswer; showOptions?: boolean }) {
   return (
     <div className="flex flex-col gap-2.5" data-testid="assistant-reply" data-source={answer.source}>

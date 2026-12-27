@@ -10,15 +10,15 @@ interface SessionValue {
   ai: AiStatus;
   isAdmin: boolean;
   logout: () => Promise<void>;
-  /** إشعار داخل الواجهة بعد الحفظ أو الاستيراد */
+  /** In-app notice after saving or importing */
   flash: (f: Flash) => void;
-  /** يزداد بعد كل حفظ حتى تعيد الصفحات الجلب ولا تعتمد على نتائج قديمة */
+  /** Incremented after every save so pages refetch instead of relying on stale results */
   dataVersion: number;
   bumpData: () => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
-/** رسالة الإشعار في سياق منفصل: يقرؤها الهيكل فقط */
+/** Notice message in a separate context: read by the shell only */
 const FlashContext = createContext<Flash>(null);
 export const useFlashMessage = () => useContext(FlashContext);
 

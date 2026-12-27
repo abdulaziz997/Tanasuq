@@ -1,8 +1,8 @@
 /**
- * اختبار حي اختياري: رحلة «إضافة مشروع من مستند» كاملة عبر Gemini الحقيقي على قاعدة مؤقتة.
- * لا يعمل ضمن npm test العادي (يستهلك حصة Gemini). للتشغيل:
+ * Optional live test: the full "add a project from a document" journey with real Gemini on a temporary database.
+ * Not part of the regular npm test (it uses Gemini quota). To run:
  *   PowerShell:  $env:TANASEQ_LIVE_GEMINI='1'; npx vitest run tests/unit/documents.live.test.ts
- * يقرأ المفتاح من .env على الخادم ولا يطبعه، ولا يلمس database/tanaseq.db.
+ * Reads the key from .env on the server without printing it, and does not touch database/tanaseq.db.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ describe.skipIf(!LIVE)('Gemini حي: ملف ممسوح ← استخراج ← ت
       const up = await water.call('POST', '/documents', pdf, { 'content-type': 'application/octet-stream', 'x-filename': 'E_scanned_water_letter.pdf' });
       expect(up.body).toMatchObject({ scanned: true });
 
-      // خدمة Gemini قد تكون مزدحمة: حتى 3 محاولات للتحليل (الملف لا يُرفع مرة أخرى)
+      // Gemini may be busy: up to 3 analysis attempts (the file is not uploaded again)
       let res = await water.post(`/documents/${up.body.document_id}/analyze`);
       for (let i = 0; i < 2 && res.status >= 500; i++) {
         console.log(`محاولة ${i + 2}: ${res.status} ${res.body.error}`);
@@ -45,7 +45,7 @@ describe.skipIf(!LIVE)('Gemini حي: ملف ممسوح ← استخراج ← ت
       expect(f.road_segment_candidate).toMatchObject({ value: 'S05', status: 'found' });
       expect(((await water.get('/projects')).body as unknown[]).length).toBe(12);
 
-      // تعديل الموظف ثم الحفظ عبر مسار الإضافة
+      // The employee edits, then saves through the add-project path
       const edits: DraftEdits = {
         project_id: 'P40',
         project_name: `${f.project_name.value} (مراجَع)`,

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-/** تفضيلات واجهة صغيرة تُحفظ في متصفح المستخدم فقط (طي الشريط الزمني، توسيع الشريط الجانبي...). */
+/** Small UI preferences saved in the user's browser only (timeline collapse, sidebar expansion...). */
 export function readPref(key: string): string | null {
   try {
     return localStorage.getItem(`tanaseq-${key}`);
@@ -13,11 +13,11 @@ export function writePref(key: string, value: string) {
   try {
     localStorage.setItem(`tanaseq-${key}`, value);
   } catch {
-    /* التخزين غير متاح: يبقى الاختيار لهذه الزيارة فقط */
+    /* Storage unavailable: the choice lasts for this visit only */
   }
 }
 
-/** حالة منطقية محفوظة؛ القيمة الافتراضية تُستخدم إن لم يختر المستخدم بعد */
+/** Persisted boolean state; the default is used until the user makes a choice */
 export function useBoolPref(key: string, fallback: () => boolean): [boolean, (v: boolean) => void] {
   const [value, setValue] = useState(() => {
     const saved = readPref(key);

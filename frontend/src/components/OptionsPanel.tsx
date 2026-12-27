@@ -8,7 +8,7 @@ import { ScheduleChangeCard } from './ScheduleChangeCard';
 import { BidiText, Button, Field, inputClass, LoadingBlock, Ltr, Notice, StatusBadge } from './ui';
 import { T } from '../i18n';
 
-/** لوحة «جرّب حلًا»: بدائل حتمية ضمن نافذة تأخير، أو محاكاة موعد يدوي. لا حفظ تلقائي. */
+/** "Try a solution" panel: deterministic alternatives within a delay window, or a manual schedule simulation. Nothing is saved automatically. */
 export function OptionsPanel({ projects, initialProjectId, alert }: { projects: VisibleProject[]; initialProjectId?: string | null; alert?: AlertView }) {
   const editable = projects.filter((p) => p.editable);
   const startId = initialProjectId && editable.some((p) => p.project_id === initialProjectId) ? initialProjectId : null;
@@ -21,7 +21,7 @@ export function OptionsPanel({ projects, initialProjectId, alert }: { projects: 
   const [busy, setBusy] = useState<'options' | 'manual' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [manualErrors, setManualErrors] = useState<{ start_date?: string; end_date?: string }>({});
-  // شرح المساعد للبدائل المحسوبة (Gemini أو وضع العرض)؛ لا يغيّر شيئًا
+  // The assistant explains the computed alternatives (Gemini or demo mode) and changes nothing
   const [explain, setExplain] = useState<{ busy: boolean; answer: AssistantAnswer | null; error: string | null }>({ busy: false, answer: null, error: null });
 
   async function explainOptions() {
@@ -43,7 +43,7 @@ export function OptionsPanel({ projects, initialProjectId, alert }: { projects: 
   const project = projects.find((p) => p.project_id === projectId);
   const autoLoading = Boolean(startId) && projectId === startId && !result && !error;
 
-  // عند الفتح من تنبيه: نبحث مباشرة بسياقه بدل البدء من الصفر
+  // When opened from an alert: search directly in its context instead of starting from scratch
   useEffect(() => {
     if (!startId) return;
     let active = true;

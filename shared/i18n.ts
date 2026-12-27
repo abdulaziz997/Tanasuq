@@ -1,7 +1,7 @@
 /**
- * نواة اللغة المشتركة بين الخادم والواجهة.
- * العربية هي الافتراضية. الخادم يحدد اللغة لكل طلب (AsyncLocalStorage)، والواجهة من اختيار المستخدم.
- * The language resolver is injected: the server reads it per request, the client from the user's choice.
+ * Shared language core for the server and the UI.
+ * Arabic is the default.
+ * The language resolver is injected: the server reads it per request (AsyncLocalStorage), the client from the user's choice.
  */
 export type Lang = 'ar' | 'en';
 export const isLang = (v: unknown): v is Lang => v === 'ar' || v === 'en';
@@ -14,12 +14,12 @@ export function setLangResolver(fn: () => Lang) {
 
 export const currentLang = (): Lang => resolver();
 
-/** نص بلغتين يُختار حسب اللغة الحالية */
+/** Bilingual text resolved by the current language */
 export const L = (ar: string, en: string): string => (resolver() === 'en' ? en : ar);
 
 /**
- * سجل ثابت بلغتين يتصرف كسجل عادي (قراءة المفاتيح وObject.entries)،
- * وتتبدل قيمه حسب اللغة الحالية.
+ * Constant bilingual record that behaves like a regular one (key access and Object.entries),
+ * with values that switch with the current language.
  */
 export function localized<K extends string>(ar: Record<K, string>, en: Record<K, string>): Record<K, string> {
   const pick = () => (resolver() === 'en' ? en : ar);
@@ -33,7 +33,7 @@ export function localized<K extends string>(ar: Record<K, string>, en: Record<K,
   });
 }
 
-/** الأيام بصيغة اللغة: «6 أيام» / «6 days» */
+/** Day count in the current language, e.g. "6 days" */
 export function daysText(n: number, lang: Lang = resolver()): string {
   if (lang === 'en') return n === 1 ? '1 day' : `${n} days`;
   if (n === 1) return 'يوم واحد';

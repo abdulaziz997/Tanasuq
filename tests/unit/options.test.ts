@@ -21,7 +21,7 @@ describe('بدائل المواعيد', () => {
     const { result, options } = findScheduleOptions(projects, segments, constraints, 'P02', 30);
     expect(result.window).toEqual({ min_delay: 1, max_delay: 30 });
     expect(result.baseline).toEqual({ related_high: 1, related_overlap_days: 6 });
-    // الأفضل يزيل التنبيه العالي؛ ثم بديلان يقللان أيام التداخل فقط (تأخير 5 ثم 4 أيام)
+    // The best one removes the high alert; the next two only reduce the overlap days (delays of 5, then 4 days)
     expect(options.map((x) => [x.delay_days, x.related_high_after, x.related_overlap_after])).toEqual([
       [6, 0, 0],
       [5, 1, 1],
@@ -71,7 +71,7 @@ describe('بدائل المواعيد', () => {
   });
 
   it('لا يعرض بديلًا يُنشئ تنبيهًا عاليًا جديدًا، ولا يدّعي تحسنًا زائفًا', () => {
-    // نقل P04 إلى ما بعد 90 يومًا يزيل خطر إعادة الحفر، لكن P31 على المقطع نفسه يجعل كل بديل يُنشئ تداخلًا جديدًا
+    // Moving P04 beyond 90 days removes the rework risk, but P31 on the same segment makes every alternative create a new overlap
     const ps = [...projects, mk('P31', 'electricity', '2027-01-26', '2027-03-31', { segment: 'S02' })];
     const { result, options } = findScheduleOptions(ps, segments, [], 'P04', 30);
     for (const o of options) expect(o.added.filter((a) => a.priority === 'high')).toHaveLength(0);

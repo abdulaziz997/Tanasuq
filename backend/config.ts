@@ -4,8 +4,8 @@ import path from 'node:path';
 import { PROJECT_ROOT } from './paths.js';
 
 /**
- * يحمّل متغيرات .env من جذر المشروع إن وُجد (دون مكتبة إضافية).
- * المتغيرات المضبوطة مسبقًا في البيئة لها الأولوية. لا يطبع أي قيمة.
+ * Loads .env variables from the project root if present (no extra library).
+ * Variables already set in the environment take precedence. Never prints any value.
  */
 export function loadEnvFile(file = path.join(PROJECT_ROOT, '.env')) {
   if (!existsSync(file)) return;
@@ -19,7 +19,7 @@ export function loadEnvFile(file = path.join(PROJECT_ROOT, '.env')) {
   }
 }
 
-/** سر الجلسات: من SESSION_SECRET أو ملف خاص يُنشأ مرة واحدة حتى تبقى الجلسات بعد إعادة التشغيل */
+/** Session secret: from SESSION_SECRET, or a private file created once so sessions survive restarts */
 export function loadSessionSecret(privateDir: string): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32) return process.env.SESSION_SECRET;
   if (process.env.SESSION_SECRET && process.env.TANASEQ_PUBLIC === '1') throw new Error('SESSION_SECRET must be at least 32 characters.');

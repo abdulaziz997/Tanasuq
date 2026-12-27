@@ -1,9 +1,9 @@
 /**
- * مساعد التنسيق عبر Gemini.
- * محرك تناسق يكتشف التعارضات ويحسب البدائل؛ النموذج يشرح ويقارن ويقترح خطوات تنسيق فقط.
- * - السياق: التنبيه أو المشروع المطلوب ومشاريعه والبدائل المحسوبة فقط، لا قاعدة البيانات كاملة.
- * - لا أدوات للنموذج ولا كتابة: الرد نص منظم يُتحقق منه قبل العرض.
- * - وضع العرض: ردود ثابتة واقعية من السياق نفسه عند غياب المفتاح أو تعطل الخدمة.
+ * Coordination assistant powered by Gemini.
+ * The Tanaseq engine detects conflicts and computes alternatives; the model only explains, compares and suggests coordination steps.
+ * - Context: only the requested alert or project, its projects and the computed alternatives, never the whole database.
+ * - The model has no tools and no write access: its reply is structured text that is validated before display.
+ * - Demo mode: fixed, factual replies built from the same context when the key is missing or the service fails.
  */
 import { CONSTRAINT_LABELS, EXCAVATION_LABELS, WORK_TYPE_LABELS, type AlertView, type ScheduleChange, type VisibleProject } from '../../shared/types.js';
 import type { Actor } from '../auth.js';
@@ -23,23 +23,23 @@ export type AssistantMode = 'gemini' | 'demo';
 
 export interface AssistantStatus {
   mode: AssistantMode;
-  /** نص الحالة للواجهة: «المساعد متصل» أو «وضع العرض» */
+  /** Status text for the UI: "assistant connected" or "demo mode" */
   label: string;
   model: string | null;
-  /** سبب وضع العرض إن وُجد */
+  /** Reason for demo mode, if any */
   reason: string | null;
 }
 
 export interface AssistantAnswer {
   source: AssistantMode;
   model: string | null;
-  /** يظهر عند الانتقال إلى وضع العرض بسبب عطل أو حد الطلبات */
+  /** Shown when falling back to demo mode because of a failure or a rate limit */
   notice: string | null;
   summary: string;
   points: string[];
   steps: string[];
   project_ids: string[];
-  /** البدائل المحسوبة من محرك تناسق (لا من النموذج) */
+  /** Alternatives computed by the Tanaseq engine (not by the model) */
   options: ScheduleChange[];
   context: { alert_key: string | null; project_id: string | null };
 }
@@ -81,7 +81,7 @@ Binding rules:
 - Answer in concise, plain English: a one- or two-sentence summary, then short points, then coordination steps in order. No HTML or Markdown.
 - Keep project names, agency names and segment names exactly as they appear in the data (they may be in Arabic); do not translate or transliterate them.`;
 
-/** تعليمات النظام بلغة الواجهة: الرد بالعربية أو الإنجليزية مع القواعد نفسها */
+/** System instructions in the UI language: replies in Arabic or English under the same rules */
 export const assistantSystem = () => (currentLang() === 'en' ? ASSISTANT_SYSTEM_EN : ASSISTANT_SYSTEM);
 
 export const ANSWER_SCHEMA = {
@@ -120,14 +120,14 @@ const optionLine = (o: ScheduleChange, i: number) => ({
   checked_constraints: o.checked_constraints.map((c) => `${c.project_id}: ${CONSTRAINT_LABELS[c.type]}${c.date_value ? ` ${c.date_value}` : ''}`),
 });
 
-/** يبني أقل سياق لازم للسؤال، بصلاحيات المستخدم */
+/** Builds the minimum context needed for the question, within the user's permissions */
 export function buildContext(services: Services, actor: Actor, req: { alert_key: string | null; project_id: string | null; max_delay: number }): Context {
   const ids = new Set<string>();
   const visible = services.listProjects(actor);
   if (req.alert_key) {
     const alert = services.getAlert(actor, req.alert_key);
     alert.projects.forEach((p) => ids.add(p.project_id));
-    // البدائل لمشروع من جهة المستخدم (الأحدث في الزوج إن كان المسؤول)
+    // Alternatives for a project of the user's agency (the later one of the pair for an admin)
     const target = req.project_id && alert.project_ids.includes(req.project_id) ? req.project_id : alert.projects.filter((p) => ownsAgency(actor, p.agency_id)).at(-1)?.project_id;
     const opt = target ? services.previewOptions(actor, target, req.max_delay) : null;
     const options = (opt?.options ?? []).slice(0, MAX_OPTIONS);
@@ -164,7 +164,7 @@ export function buildContext(services: Services, actor: Actor, req: { alert_key:
     ids.add(project.project_id);
     const alerts = services.listAlerts(actor).filter((a) => a.project_ids.includes(project.project_id));
     alerts.forEach((a) => a.project_ids.forEach((x) => ids.add(x)));
-    // بدائل المشروع إن كان من جهة المستخدم
+    // Project alternatives, if it belongs to the user's agency
     const opt = ownsAgency(actor, project.agency_id) && alerts.length ? services.previewOptions(actor, project.project_id, req.max_delay) : null;
     const options = (opt?.options ?? []).slice(0, MAX_OPTIONS);
     return {
@@ -182,7 +182,7 @@ export function buildContext(services: Services, actor: Actor, req: { alert_key:
       },
     };
   }
-  // سؤال عام: ملخص التنبيهات الظاهرة للمستخدم فقط (حد أقصى)
+  // General question: a capped summary of the alerts visible to the user only
   const alerts = services.listAlerts(actor).slice(0, MAX_ALERTS_IN_OVERVIEW);
   alerts.forEach((a) => a.project_ids.forEach((x) => ids.add(x)));
   return {
@@ -201,7 +201,7 @@ export function buildContext(services: Services, actor: Actor, req: { alert_key:
 
 const ID_RE = /\bP\d{1,4}\b/g;
 
-/** يتحقق من بنية الرد وأنه لا يذكر معرفات خارج السياق */
+/** Validates the reply structure and that it mentions no IDs outside the context */
 export function validateAnswer(raw: string, allowed: Set<string>): Pick<AssistantAnswer, 'summary' | 'points' | 'steps' | 'project_ids'> {
   let data: unknown;
   try {
@@ -223,7 +223,7 @@ export function validateAnswer(raw: string, allowed: Set<string>): Pick<Assistan
   return { summary, points, steps, project_ids };
 }
 
-/** ردود وضع العرض: ثابتة وواقعية، مبنية من بيانات المحرك نفسها، بلغة الواجهة */
+/** Demo-mode replies: fixed and factual, built from the engine's own data in the UI language */
 export function demoAnswer(ctx: Context): Pick<AssistantAnswer, 'summary' | 'points' | 'steps' | 'project_ids'> {
   const ids = [...ctx.ids].sort();
   if (ctx.alert) {
@@ -294,7 +294,7 @@ export function demoAnswer(ctx: Context): Pick<AssistantAnswer, 'summary' | 'poi
   };
 }
 
-/** منع الطلبات المتكررة لكل مستخدم: طلب واحد قيد التنفيذ، وفاصل أدنى، وحد في الدقيقة */
+/** Per-user throttling: one request in flight, a minimum interval and a per-minute limit */
 export function createRateLimiter(now = () => Date.now()) {
   const state = new Map<number | string, { busy: boolean; last: number; recent: number[] }>();
   return {
@@ -320,9 +320,9 @@ export function createRateLimiter(now = () => Date.now()) {
 export function createAssistant(opts: { services: Services; gemini: () => GeminiClient | null; off?: boolean; now?: () => number }) {
   const now = opts.now ?? (() => Date.now());
   const limiter = createRateLimiter(now);
-  // بعد 429 أو عطل متكرر: وضع العرض مؤقتًا دون إرسال طلبات للخدمة
+  // After a 429 or repeated failures: temporary demo mode without calling the service
   let cooldownUntil = 0;
-  // سبب التهدئة محفوظ كنوع، ويُصاغ بلغة كل طلب عند عرضه
+  // The cooldown reason is stored as a kind and worded in each request's language when shown
   let cooldownKind: 'rate_limit' | 'unavailable' | null = null;
   const cooldownText = () =>
     cooldownKind === 'rate_limit'
@@ -359,7 +359,7 @@ export function createAssistant(opts: { services: Services; gemini: () => Gemini
       if (now() < cooldownUntil) return demo(`${cooldownText()} ${L('يعمل المساعد في وضع العرض.', 'The assistant is running in demo mode.')}`);
 
       const prompt = L(`سؤال الموظف:\n${question}\n\nالبيانات (JSON):\n${JSON.stringify(ctx.payload)}`, `Employee question:\n${question}\n\nData (JSON):\n${JSON.stringify(ctx.payload)}`);
-      // محاولة واحدة ضمن المهلة؛ عميل Gemini ينتقل بنفسه إلى نموذج Flash آخر عند ضغط الخدمة (503)
+      // One attempt within the timeout; the Gemini client itself falls back to another Flash model when the service is overloaded (503)
       let err: GeminiError;
       try {
         const { text, model } = await client.generateJson({ system: assistantSystem(), prompt, schema: ANSWER_SCHEMA, timeoutMs: REQUEST_TIMEOUT_MS });

@@ -6,7 +6,7 @@ import { T } from '../i18n';
 const STEP_DAYS = 2;
 const STEP_MS = 90;
 
-/** صيغ العدد العربية للمشاريع والتنبيهات */
+/** Arabic plural forms for projects and alerts */
 export const projectsWord = (n: number) => T.timeline.activeProjects(n);
 export const alertsWord = (n: number) => T.timeline.alerts(n);
 
@@ -18,13 +18,13 @@ export interface MonthInfo {
   end: number;
 }
 
-/** اسم الشهر بالعربية مع السنة، مثل «يناير 2027» */
+/** Arabic month name with the year, e.g. January 2027 */
 export function monthLabel(key: string) {
   const [y, m] = key.split('-').map(Number);
   return `${T.timeline.months()[(m ?? 1) - 1]} ${y}`;
 }
 
-/** حدود شهر (YYYY-MM) بالأيام */
+/** Month bounds (YYYY-MM) in days */
 export function monthBounds(key: string) {
   const [y, m] = key.split('-').map(Number) as [number, number];
   const start = toDayNumber(`${key}-01`)!;
@@ -32,7 +32,7 @@ export function monthBounds(key: string) {
   return { start, end };
 }
 
-/** كل الأشهر التي يمر بها المدى، بما فيها الشهر الأول الجزئي */
+/** All months the range spans, including a partial first month */
 function monthList(min: number, max: number): MonthInfo[] {
   const out: MonthInfo[] = [];
   const d = new Date(fromDayNumber(min) + 'T00:00:00Z');
@@ -50,8 +50,8 @@ function monthList(min: number, max: number): MonthInfo[] {
 const monthOfDay = (day: number) => fromDayNumber(day).slice(0, 7);
 
 /**
- * شريط زمني للخريطة: اختيار يوم أو شهر يعرض المشاريع النشطة خلاله وتنبيهاتها فقط.
- * المحور LTR (الأقدم يسارًا). قابل للتصغير إلى شريط رفيع؛ «كل الفترات» يلغي التصفية.
+ * Map timeline: selecting a day or month shows only the projects active in it and their alerts.
+ * LTR axis (oldest left). Collapses to a thin bar; "All periods" clears the filter.
  */
 export function MapTimeline({
   minDay,
@@ -86,7 +86,7 @@ export function MapTimeline({
   const monthInfo = month ? months.find((m) => m.key === month) ?? null : null;
   const pos = value ?? monthInfo?.start ?? null;
 
-  // التشغيل يمر على الأيام ويتوقف تلقائيًا عند النهاية
+  // Playback steps through the days and stops automatically at the end
   const tick = useEffectEvent(() => {
     const next = (pos ?? minDay - STEP_DAYS) + STEP_DAYS;
     if (next >= maxDay) {
@@ -105,7 +105,7 @@ export function MapTimeline({
   const iso = value === null ? null : fromDayNumber(value);
   const filtered = value !== null || month !== null;
 
-  // التلميح: الشهر تحت المؤشر وعدد المشاريع النشطة خلاله
+  // Tooltip: the month under the pointer and the number of projects active in it
   const countIn = (key: string) => {
     const { start, end } = monthBounds(key);
     const a = fromDayNumber(start);
@@ -285,7 +285,7 @@ export function MapTimeline({
         </div>
       </div>
       <div className="pt-1">{range}</div>
-      {/* الأشهر: الضغط على شهر يعرض المشاريع النشطة خلاله فقط، والضغط مرة أخرى يلغيه */}
+      {/* Months: clicking a month shows only the projects active in it; clicking again clears it */}
       <div dir="ltr" className="relative h-8" role="group" aria-label={T.timeline.pickMonth}>
         {months.map((m, i) => {
           const on = m.key === month;

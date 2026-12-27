@@ -23,11 +23,11 @@ test('مستخدم جهة المياه: نطاق جهته، قراءة فقط ل
   await expect(page.getByTestId('project-page')).not.toContainText('حالة تداخل زمني');
   await expect(page.getByRole('heading', { name: 'السجل' })).toHaveCount(0);
 
-  // الرجوع يحفظ النطاق المختار (من الرابط)
+  // Going back keeps the selected scope (from the URL)
   await page.goBack();
   await expect(page).toHaveURL(/scope=all/);
   await expect(table.locator('tbody tr')).toHaveCount(12);
-  // اختيار صف يفتح معاينة المشروع: الموقع والمدة والتنبيهات المرتبطة
+  // Selecting a row opens the project preview: location, duration and related alerts
   await table.getByRole('button', { name: 'معاينة P01' }).click();
   await expect(page).toHaveURL(/selected=P01/);
   const preview = page.getByTestId('project-preview');
@@ -47,21 +47,21 @@ test('مستخدم جهة المياه: نطاق جهته، قراءة فقط ل
   await detail.getByLabel('ملاحظة تنسيق').fill('نقترح نقل أعمال الإنارة بعد 20 يناير');
   await detail.getByRole('button', { name: 'إضافة' }).click();
   await expect(detail).toContainText('نقترح نقل أعمال الإنارة');
-  // عدد الملاحظات يظهر في الصف المختصر
+  // The note count appears in the compact row
   await expect(card).toContainText('1');
   await detail.getByRole('button', { name: 'جرّب حلًا' }).click();
   const drawer = page.getByRole('dialog', { name: 'جرّب حلًا' });
   await expect(drawer.getByLabel('المشروع المراد نقله')).toHaveValue('P01');
   await page.keyboard.press('Escape');
 
-  // المساعد في وضع العرض: سياق جهة المستخدم فقط
+  // The assistant in demo mode: the context of the user's agency only
   await page.goto('/#/assistant');
   await expect(page.getByTestId('assistant-status')).toHaveText('وضع العرض');
   await page.getByRole('button', { name: 'لخّص الوضع' }).click();
   await expect(page.getByTestId('assistant-reply')).toContainText('لديك 1 تنبيهات');
   await expect(page.getByTestId('assistant-reply')).not.toContainText('P03');
 
-  // منع من الخادم: تعديل مشروع جهة أخرى، بدائله، ومستند جهة أخرى
+  // Rejected by the server: editing another agency's project, its alternatives, and another agency's document
   const r = await page.evaluate(async (api) => {
     const me = await (await fetch(`${api}/auth/me`)).json();
     const h = { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken };
@@ -86,7 +86,7 @@ test('مستخدم جهة الإنارة: يعدّل مشروعه ويحدد «�
   await page.getByRole('button', { name: 'تعديل' }).click();
   const dialog = page.getByRole('dialog', { name: 'تعديل المشروع P02' });
   await dialog.getByLabel('اسم المشروع').fill('صيانة إنارة الطريق - تعديل');
-  // Escape مع تعديل غير محفوظ يطلب تأكيدًا؛ نرفض فيبقى الحوار
+  // Escape with unsaved changes asks for confirmation; dismiss it and the dialog stays
   page.once('dialog', (d) => void d.dismiss());
   await page.keyboard.press('Escape');
   await expect(dialog).toBeVisible();
@@ -95,12 +95,12 @@ test('مستخدم جهة الإنارة: يعدّل مشروعه ويحدد «�
   await dialog.getByRole('button', { name: 'حفظ التعديلات' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('project-page')).toContainText('نعم');
-  // السجل في صفحة المشروع يعرض قبل/بعد
+  // The log on the project page shows before/after
   await expect(page.getByRole('heading', { name: 'السجل' })).toBeVisible();
   await page.getByText('تعديل مشروع').first().click();
   await expect(page.getByText('بعد: نعم').first()).toBeVisible();
 
-  // التصدير يتضمن الحقل الجديد
+  // The export includes the new field
   const [download] = await Promise.all([page.waitForEvent('download'), page.goto('/#/projects').then(() => page.getByRole('button', { name: 'تصدير CSV' }).click())]);
   const csv = await (await download.createReadStream()).toArray();
   const text = Buffer.concat(csv as Buffer[]).toString('utf8');

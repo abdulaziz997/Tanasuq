@@ -52,8 +52,8 @@ export function useNavItems(): NavItem[] {
 const isActive = (current: string, path: string) => (path === '/' ? current === '/' : current === path || current.startsWith(`${path}/`));
 
 /**
- * هيكل التطبيق: شريط علوي خفيف (الشعار والبحث والحساب) وشريط أيقونات صغير قابل للتوسيع.
- * الخريطة في الرئيسية تملأ المساحة؛ بقية الصفحات داخل حاوية مقروءة.
+ * App shell: a light top bar (logo, search, account) and a small expandable icon rail.
+ * The home map fills the space; other pages sit in a readable column.
  */
 export function Shell({ children }: { children: ReactNode }) {
   const { user, isAdmin, logout, flash } = useSession();
@@ -61,7 +61,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const route = useRoute();
   const items = useNavItems();
   const [moreOpen, setMoreOpen] = useState(false);
-  // توسيع الشريط الجانبي محفوظ للمستخدم في متصفحه
+  // Sidebar expansion is saved in the user's browser
   const [expanded, setExpanded] = useBoolPref('rail-expanded-v2', () => false);
   const [searchOpen, setSearchOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
@@ -78,7 +78,7 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [route.path]);
 
-  // اختصار البحث السريع
+  // Quick search shortcut
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -147,7 +147,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </button>
       </header>
 
-      {/* شريط الأيقونات الرملي على يسار الشاشة (نهاية السطر في RTL) بطول الصفحة */}
+      {/* Sand icon rail on the left of the screen (inline end in RTL), full page height */}
       <nav
         aria-label={T.shell.sections}
         data-expanded={expanded}
@@ -166,7 +166,7 @@ export function Shell({ children }: { children: ReactNode }) {
               }`}
             >
               <Icon aria-hidden className="size-[22px] shrink-0" strokeWidth={1.8} />
-              {/* الاسم: يظهر ويختفي بانتقال سلس عند التوسيع والتصغير */}
+              {/* Label: fades smoothly in and out when expanding and collapsing */}
               <span aria-hidden={!expanded} className="rail-label text-[15px] font-semibold">
                 {label}
               </span>
@@ -195,7 +195,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </button>
       </nav>
 
-      {/* المحتوى يتسع ويضيق مع الشريط الجانبي بدل أن يغطيه */}
+      {/* Content grows and shrinks with the sidebar instead of being covered by it */}
       <main id="main" ref={mainRef} className={`pt-16 transition-[padding] duration-250 ease-out motion-reduce:transition-none ${expanded && !fullBleed ? 'lg:pe-60' : 'lg:pe-[72px]'}`}>
         <div className={fullBleed ? '' : 'mx-auto w-full max-w-[1320px] px-4 pt-6 pb-28 md:px-8 lg:pt-8 lg:pb-14'}>
           {flashMsg ? (
@@ -271,7 +271,7 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** تبديل الوضع: الفاتح افتراضي، والداكن اختياري يُحفظ في هذا المتصفح */
+/** Theme toggle: light by default; dark is optional and saved in this browser */
 export function ThemeToggle({ inMenu = false }: { inMenu?: boolean }) {
   const theme = useTheme();
   const dark = theme === 'dark';
@@ -298,8 +298,8 @@ export function ThemeToggle({ inMenu = false }: { inMenu?: boolean }) {
 }
 
 /**
- * تبديل اللغة: العربية (افتراضي، RTL) / English (LTR). يُحفظ في هذا المتصفح،
- * ويبقى بعد التحديث وتسجيل الدخول والخروج. الزر يعرض اسم اللغة الأخرى بلغتها.
+ * Language toggle: Arabic (default, RTL) / English (LTR). Saved in this browser,
+ * and kept across refresh, sign-in and sign-out. The button shows the other language's name in that language.
  */
 export function LanguageToggle({ inMenu = false, onDark = false }: { inMenu?: boolean; onDark?: boolean }) {
   const next = getLocale() === 'ar' ? 'en' : 'ar';

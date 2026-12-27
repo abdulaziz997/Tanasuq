@@ -13,7 +13,7 @@ import { initTheme } from './theme';
 initTheme();
 initLocale();
 
-/** تغيير اللغة يعيد تركيب التطبيق: تُقرأ النصوص من جديد وتُجلب بيانات الخادم بلغة الواجهة */
+/** Changing the language remounts the app: strings are read again and server data is fetched in the UI language */
 function Root() {
   const locale = useLocale();
   return <App key={locale} />;

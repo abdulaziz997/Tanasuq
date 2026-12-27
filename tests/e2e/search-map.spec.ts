@@ -7,7 +7,7 @@ test('البحث السريع يعمل: مشاريع وتنبيهات وصفحا
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, 'admin');
 
-  // Ctrl+K يفتح البحث
+  // Ctrl+K opens the search
   await page.keyboard.press('Control+k');
   const search = page.getByTestId('quick-search');
   await expect(search).toBeVisible();
@@ -21,7 +21,7 @@ test('البحث السريع يعمل: مشاريع وتنبيهات وصفحا
   await expect(panel).toContainText('صيانة إنارة الطريق');
   await expect(panel).toContainText('تنبيهات المشروع (1)');
 
-  // تنبيه بالكلمة، ثم فتح «جرّب حلًا» من اللوحة
+  // Find an alert by keyword, then open "Try a solution" from the panel
   await page.getByRole('button', { name: 'بحث سريع عن مشروع أو تنبيه أو صفحة' }).click();
   await box.fill('تداخل');
   await search.getByRole('option', { name: /تداخل المياه والإنارة/ }).click();
@@ -31,13 +31,13 @@ test('البحث السريع يعمل: مشاريع وتنبيهات وصفحا
   await expect(drawer.getByTestId('schedule-change').first()).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // صفحة بالاسم
+  // Find a page by name
   await page.keyboard.press('Control+k');
   await box.fill('سجل');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'سجل التغييرات' })).toBeVisible();
 
-  // لا نتائج: رسالة مفيدة
+  // No results: a helpful message
   await page.keyboard.press('Control+k');
   await box.fill('كلمة غير موجودة إطلاقًا');
   await expect(search).toContainText('لا نتائج');
@@ -52,7 +52,7 @@ test('مستخدم جهة: البحث يعرض تنبيهات جهته فقط، 
   await page.getByRole('button', { name: 'بحث سريع عن مشروع أو تنبيه أو صفحة' }).click();
   const search = page.getByTestId('quick-search');
   await search.getByRole('combobox').fill('سفلتة');
-  // تنبيه P03/P04 لا يخص جهة المياه فلا يظهر
+  // The P03/P04 alert does not concern the water agency, so it is not shown
   await expect(search.getByRole('option', { name: /حفر الاتصالات بعد السفلتة/ })).toHaveCount(0);
   await expect(search.getByRole('option', { name: /P03/ })).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -77,33 +77,33 @@ test('الشريط الزمني: اليوم المختار يحدّث المقا
   await expect(timeline).toContainText('كل الفترات');
   await expect(page.locator('.alert-pin')).toHaveCount(3);
 
-  // 18 يناير: P01 وP02 وP06 وP12 نشطة؛ تنبيه P03/P04 لا مشروع نشطًا فيه فيختفي
+  // January 18: P01, P02, P06 and P12 are active; the P03/P04 alert has no active project, so it disappears
   await page.getByTestId('timeline-range').fill(dayNum('2027-01-18'));
   await expect(page).toHaveURL(/date=2027-01-18/);
   await expect(page.getByTestId('timeline-date')).toHaveText('2027-01-18');
   await expect(timeline).toContainText('4 مشاريع نشطة، تنبيهان');
   await expect(page.locator('.alert-pin')).toHaveCount(2);
 
-  // 5 مارس: P07 وP08 فقط ولا تنبيهات
+  // March 5: only P07 and P08, with no alerts
   await page.getByTestId('timeline-range').fill(dayNum('2027-03-05'));
   await expect(timeline).toContainText('مشروعان نشطان، لا تنبيهات');
   await expect(page.locator('.alert-pin')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/screens/timeline-march-1440.png' });
 
-  // اختيار تنبيه غير نشط في اليوم ينقل الشريط إلى أول يوم نشط له ويفتح التفاصيل
+  // Selecting an alert that is inactive on the day moves the timeline to its first active day and opens its details
   await page.getByTestId('review-queue').getByRole('button').filter({ hasText: 'حفر الاتصالات بعد السفلتة' }).click();
   await expect(page).toHaveURL(/date=2027-01-01/);
   const panel = page.getByTestId('detail-panel');
   await expect(panel).toContainText('حفر الاتصالات بعد السفلتة');
   await expect(page.locator('.alert-pin.is-selected')).toHaveCount(1);
-  // الشريط لا يغطي اللوحة ولا المؤشرات ولا أزرار التكبير
+  // The timeline does not cover the panel, the indicators or the zoom buttons
   await panel.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
   await page.waitForTimeout(250);
   const tb = (await timeline.boundingBox())!;
   for (const other of [panel, page.getByTestId('review-queue-card'), page.locator('.leaflet-control-zoom')]) {
     expect(overlaps(tb, (await other.boundingBox())!)).toBe(false);
   }
-  // الإجراءات مثبّتة أسفل اللوحة أثناء التمرير
+  // Actions are pinned to the bottom of the panel while scrolling
   const actions = page.getByTestId('detail-actions');
   await panel.locator('.overflow-y-auto').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
   await expect(actions.getByRole('button', { name: 'جرّب حلًا' })).toBeInViewport();
@@ -115,7 +115,7 @@ test('الشريط الزمني: اليوم المختار يحدّث المقا
   await expect(page).not.toHaveURL(/date=/);
   await expect(page.locator('.alert-pin')).toHaveCount(3);
 
-  // من جدول المشاريع إلى الخريطة: يتمركز على المشروع ويفتح تفاصيله
+  // From the projects table to the map: centers on the project and opens its details
   await page.goto('/#/projects');
   await page.getByRole('link', { name: 'عرض P05 على الخريطة' }).click();
   await expect(page).toHaveURL(/project=P05/);

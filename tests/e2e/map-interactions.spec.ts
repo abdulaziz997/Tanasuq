@@ -13,7 +13,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${OUT}/${name}.png` });
 };
 const settled = (page: Page) => page.getByTestId('detail-panel').evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
-/** موضع العلامات على الشاشة ومستوى التكبير من روابط البلاطات: يتغيران عند تحرك الخريطة */
+/** On-screen marker positions and the zoom level from tile URLs: both change when the map moves */
 const mapView = (page: Page) =>
   page.evaluate(() => ({
     pins: [...document.querySelectorAll('.alert-pin')].map((p) => {
@@ -31,7 +31,7 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await expect(page.getByTestId('detail-panel')).toHaveCount(0);
   await shot(page, '01-map-closed');
 
-  // 1) الضغط على تنبيه من القائمة: الخريطة تتحرك، واللوحة تدخل من اليسار، والبطاقة محددة
+  // 1) Clicking an alert in the list: the map moves, the panel enters from the left, and the card is selected
   const queue = page.getByTestId('review-queue-card');
   const card = page.getByTestId('review-queue').getByRole('button', { name: /حفر الاتصالات/ });
   const before = await mapView(page);
@@ -44,9 +44,9 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await page.waitForTimeout(700);
   const after = await mapView(page);
   expect(after.pins).not.toEqual(before.pins);
-  expect(after.zoom).toBeGreaterThan(before.zoom); // تقريب إلى موقع التعارض
+  expect(after.zoom).toBeGreaterThan(before.zoom); // Zooms to the conflict location
   const pb = (await panel.boundingBox())!;
-  expect(pb.x).toBeLessThan(400); // جهة اليسار
+  expect(pb.x).toBeLessThan(400); // Left side
   expect(pb.width).toBeGreaterThanOrEqual(400);
   expect(pb.width).toBeLessThanOrEqual(440);
   await expect(card).toHaveAttribute('aria-pressed', 'true');
@@ -57,7 +57,7 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   for (const b of ['جرّب حلًا', 'بطاقة التنبيه', 'التقرير']) await expect(panel.getByTestId('detail-actions')).toContainText(b);
   await shot(page, '02-panel-open');
 
-  // 1ب) اختيار تنبيه آخر يحدّث اللوحة نفسها دون إغلاقها، والخريطة تنتقل إليه
+  // 1b) Selecting another alert updates the same panel without closing it, and the map moves to it
   const node = await panel.elementHandle();
   const other = page.getByTestId('review-queue').getByRole('button', { name: /تداخل المياه والإنارة/ });
   await other.click();
@@ -71,7 +71,7 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await card.click();
   await expect(panel).toContainText('حفر الاتصالات');
 
-  // 2) الإغلاق بزر × يعيد الخريطة لوضعها الطبيعي
+  // 2) Closing with × returns the map to its normal state
   await panel.getByRole('button', { name: 'إغلاق لوحة التفاصيل' }).click();
   await expect(panel).toHaveCount(0);
   await expect(page).not.toHaveURL(/key=/);
@@ -79,13 +79,13 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await page.waitForTimeout(700);
   await shot(page, '03-panel-closed');
 
-  // 3) فتح مجددًا ثم الإغلاق بـ Esc
+  // 3) Reopen, then close with Esc
   await card.click();
   await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
 
-  // 4) لوحة المفاتيح: Enter يفتح، التركيز ينتقل للوحة، Esc يغلق ويعيد التركيز للبطاقة
+  // 4) Keyboard: Enter opens, focus moves to the panel, Esc closes and returns focus to the card
   await card.focus();
   await page.keyboard.press('Enter');
   await expect(panel).toBeVisible();
@@ -94,17 +94,17 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await expect(panel).toHaveCount(0);
   await expect(card).toBeFocused();
 
-  // 5) الضغط على علامة التعارض في الخريطة يفتح اللوحة، والضغط على خلفية الخريطة يغلقها
+  // 5) Clicking the conflict marker on the map opens the panel, and clicking the map background closes it
   await page.locator('.alert-pin.is-medium').click();
   await expect(panel).toContainText('فرصة تنسيق');
   await settled(page);
   await page.waitForTimeout(700);
   const mb = (await page.locator('.leaflet-container').boundingBox())!;
-  // نقطة فارغة في الخريطة: يسار الطبقة اليمنى وأعلى الشريط الزمني
+  // An empty point on the map: left of the right layer and above the timeline
   await page.mouse.click(mb.x + mb.width - 430, mb.y + 50);
   await expect(panel).toHaveCount(0);
 
-  // 6) بطاقات المؤشرات: فلتر على الخريطة والقائمة، والضغط مرة أخرى يلغيه
+  // 6) Indicator cards: filter the map and the list; clicking again clears the filter
   const high = page.getByTestId('kpi-high');
   await high.click();
   await expect(high).toHaveAttribute('aria-pressed', 'true');
@@ -127,11 +127,11 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await expect(affected).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('map-workspace')).toHaveAttribute('data-filter', 'affected');
   await expect(page.locator('.alert-pin')).toHaveCount(3);
-  await affected.press('Enter'); // يعمل من لوحة المفاتيح أيضًا
+  await affected.press('Enter'); // Also works from the keyboard
   await expect(affected).toHaveAttribute('aria-pressed', 'false');
   await expect(page).not.toHaveURL(/filter=/);
 
-  // 7) طي قائمة «تحتاج مراجعتك» من رأسها
+  // 7) Collapsing the "Needs your review" list from its header
   await queue.getByRole('button', { name: 'طي قائمة تحتاج مراجعتك' }).click();
   await expect(queue).toHaveAttribute('data-open', 'false');
   await page.waitForTimeout(300);
@@ -139,7 +139,7 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await queue.getByRole('button', { name: /فتح قائمة تحتاج مراجعتك/ }).click();
   await expect(queue).toHaveAttribute('data-open', 'true');
 
-  // 8) الشريط الزمني: تصغير/توسيع، واختيار شهر، وتلميح الشهر وعدد المشاريع
+  // 8) Timeline: collapse/expand, month selection, and a tooltip with the month and project count
   const timeline = page.getByTestId('map-timeline');
   await timeline.getByRole('button', { name: 'تصغير الشريط الزمني' }).click();
   await expect(timeline).toHaveAttribute('data-collapsed', 'true');
@@ -162,7 +162,7 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await timeline.getByRole('button', { name: 'كل الفترات' }).click();
   await expect(page).not.toHaveURL(/month=/);
 
-  // 9) الشريط الجانبي: توسيع بأسماء الصفحات، ويبقى محفوظًا بعد إعادة التحميل
+  // 9) Sidebar: expands with page names and stays expanded after reload
   await page.getByRole('button', { name: 'توسيع شريط الأيقونات' }).click();
   const rail = page.getByRole('navigation', { name: 'الأقسام' });
   await expect(rail.getByText('سجل التغييرات')).toBeVisible();
@@ -173,7 +173,7 @@ test('الخريطة التفاعلية: لوحة التفاصيل، الفلا�
   await shot(page, '08-rail-expanded');
   await page.getByRole('button', { name: 'تصغير شريط الأيقونات' }).click();
   await expect(rail).toHaveAttribute('data-expanded', 'false');
-  // الأسماء تختفي بانتقال (عرضها يعود إلى صفر)
+  // Labels disappear with an animation (their width returns to zero)
   await expect.poll(() => rail.locator('.rail-label').first().evaluate((el) => el.getBoundingClientRect().width)).toBe(0);
   expect(consoleErrors).toEqual([]);
 });
@@ -214,10 +214,10 @@ for (const [w, h] of [
     const workspace = page.getByTestId('map-workspace');
     const mapBox = (await map.boundingBox())!;
     const wsBox = (await workspace.boundingBox())!;
-    // الخريطة تمتد على كامل مساحة العمل (لا عمود يقلص عرضها)
+    // The map fills the whole workspace (no column reduces its width)
     expect(Math.abs(mapBox.width - wsBox.width)).toBeLessThan(2);
     expect(Math.abs(mapBox.height - wsBox.height)).toBeLessThan(2);
-    // الطبقة اليمنى لا تلتقط الفأرة إلا على البطاقات نفسها
+    // The right layer captures the mouse only on the cards themselves
     expect(await page.getByTestId('map-overlay').evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
     const zoom = page.locator('.leaflet-control-zoom');
     const timeline = page.getByTestId('map-timeline');
@@ -240,13 +240,13 @@ for (const [w, h] of [
       ['queue', 'legend'],
     ] as const)
       expect(overlaps(b[x], b[y]), `${x} × ${y}`).toBe(false);
-    // مسافة واضحة بين المؤشرات والقائمة
+    // Clear spacing between the indicators and the list
     expect(b.queue.y - (b.kpi.y + b.kpi.height)).toBeGreaterThanOrEqual(60);
     await page.waitForLoadState('networkidle').catch(() => {});
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/layout-${w}-default.png` });
 
-    // الخريطة قابلة للسحب والتكبير في المساحة غير المغطاة
+    // The map can be dragged and zoomed in the uncovered area
     const pinsBefore = await page.locator('.alert-pin').first().boundingBox();
     const cx = mapBox.x + mapBox.width / 2;
     const cy = mapBox.y + mapBox.height / 3;
@@ -259,7 +259,7 @@ for (const [w, h] of [
     await zoom.getByRole('button', { name: 'تكبير' }).click();
     await page.waitForTimeout(400);
 
-    // فتح تنبيه من القائمة: لوحة يسارية عائمة، والتكبير ينزاح بجانبها، والقائمة تبقى عائمة يمينًا
+    // Opening an alert from the list: floating left panel, zoom buttons shift beside it, and the list stays floating on the right
     await page.getByTestId('review-queue').getByRole('button', { name: /حفر الاتصالات/ }).click();
     const panel = page.getByTestId('detail-panel');
     await expect(panel).toBeVisible();
@@ -275,7 +275,7 @@ for (const [w, h] of [
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/layout-${w}-alert-open.png` });
 
-    // طي القائمة إلى بادج بالعدد ثم فتحها
+    // Collapse the list to a count badge, then reopen it
     await queue.getByRole('button', { name: 'طي قائمة تحتاج مراجعتك' }).click();
     await expect(queue).toHaveAttribute('data-open', 'false');
     await expect.poll(async () => (await queue.boundingBox())!.height).toBeLessThan(60);
@@ -284,7 +284,7 @@ for (const [w, h] of [
     await queue.getByRole('button', { name: /فتح قائمة تحتاج مراجعتك/ }).click();
     await expect(queue).toHaveAttribute('data-open', 'true');
 
-    // الإغلاق يعيد الخريطة بكامل عرضها والتكبير إلى مكانه
+    // Closing restores the map to full width and the zoom buttons to their place
     await panel.getByRole('button', { name: 'إغلاق لوحة التفاصيل' }).click();
     await expect(panel).toHaveCount(0);
     await page.waitForTimeout(400);

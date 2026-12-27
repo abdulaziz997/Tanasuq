@@ -1,11 +1,11 @@
 /**
- * قياس حي محدود لاستخراج الحقول من مستندات العرض عبر Gemini (المفتاح من .env على هذا الجهاز).
- * يستهلك حصة Gemini فعليًا؛ لا يعمل ضمن npm test. لا يكتب في أي قاعدة بيانات ولا يطبع المفتاح.
+ * Limited live measurement of field extraction from the demo documents via Gemini (key from .env on this machine).
+ * Uses real Gemini quota; not part of npm test. Writes to no database and never prints the key.
  *
  *   npm run eval:extraction
  *
- * العينة 5 مستندات افتراضية فقط (3 TXT، وPDF بطبقة نص عربية مشوهة، وPDF ممسوح):
- * النتيجة مؤشر على سلوك التكامل، وليست نسبة دقة عامة.
+ * The sample is only 5 synthetic documents (3 TXT, a PDF with a garbled Arabic text layer, and a scanned PDF):
+ * the result indicates integration behavior and is not a general accuracy rate.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -47,7 +47,7 @@ for (const [file, exp] of Object.entries(expected.documents)) {
     console.log(`— ${file} (${doc.scanned ? `قراءة ضوئية: ${doc.ocr_reason}` : 'نص'}، ${r.model}، ${Math.round((Date.now() - started) / 1000)} ث)`);
     for (const [k, want] of Object.entries(exp.fields)) {
       const got = (r.fields as Record<string, { value: string | null; status: string } | undefined>)[k];
-      // القيمة المعتمدة للتعبئة: ما وُجد مقتطفه فقط؛ غير المؤكد يُعد فارغًا
+      // The value accepted for filling: only one whose quote was found; an unconfirmed one counts as empty
       const filled = got?.status === 'found' ? got.value : null;
       const ok = (filled ?? null) === want;
       fieldsTotal++;

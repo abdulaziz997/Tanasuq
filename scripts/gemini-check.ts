@@ -1,7 +1,7 @@
 /**
- * فحص اتصال Gemini من الخادم: يسرد نماذج Flash المتاحة لمفتاحك، ويرسل طلب اختبار قصيرًا
- * بالنموذج المحدد في GEMINI_MODEL (أو المختار تلقائيًا). لا يطبع المفتاح أبدًا.
- * الاستخدام: npm run ai:check
+ * Checks the Gemini connection from the server: lists the Flash models available to your key and sends a short test request
+ * with the model set in GEMINI_MODEL (or the automatically selected one). Never prints the key.
+ * Usage: npm run ai:check
  */
 import { loadEnvFile } from '../backend/config.js';
 import { createGeminiClient, geminiConfigFromEnv, pickFlashModel } from '../backend/ai/gemini.js';

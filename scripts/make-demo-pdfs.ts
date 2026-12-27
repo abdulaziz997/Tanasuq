@@ -1,8 +1,8 @@
 /**
- * يولّد ملفي PDF تجريبيين لميزة «إضافة مشروع من مستند» (بيانات افتراضية):
- *  - D_sewer_letter.pdf: PDF عربي بطبقة نص من المتصفح. طبقة النص العربية فيه بأشكال العرض وترتيب معكوس
- *    (شائع في ملفات PDF العربية)، فيقرؤه النظام ضوئيًا. فيه سطر يحاول توجيه النموذج لاختبار مقاومة التعليمات.
- *  - E_scanned_water_letter.pdf: صورة ممسوحة فقط بلا طبقة نص، تحتاج قراءة ضوئية.
+ * Generates two demo PDFs for the "add a project from a document" feature (synthetic data):
+ *  - D_sewer_letter.pdf: Arabic PDF with a browser-generated text layer. Its Arabic text uses presentation forms in reversed order
+ *    (common in Arabic PDFs), so the system reads it by OCR. It includes a line that tries to instruct the model, to test injection resistance.
+ *  - E_scanned_water_letter.pdf: a scanned image only, with no text layer; needs OCR.
  *
  *   npx tsx scripts/make-demo-pdfs.ts
  */
@@ -48,7 +48,7 @@ try {
   await tab.setContent(SEWER);
   writeFileSync(path.join(OUT, 'D_sewer_letter.pdf'), await tab.pdf({ format: 'A4', printBackground: true }));
 
-  // «مسح ضوئي»: لقطة صورة للصفحة ثم PDF يحتوي الصورة فقط (لا طبقة نص)
+  // "Scan": a screenshot of the page, then a PDF containing only the image (no text layer)
   await tab.setContent(WATER_SCAN);
   const png = await tab.screenshot({ fullPage: false, type: 'png' });
   const pdf = await PDFDocument.create();

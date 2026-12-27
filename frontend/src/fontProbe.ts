@@ -1,8 +1,8 @@
 import { T } from './i18n';
 
 /**
- * يحدد الخط الذي يرسم به المتصفح نص عنصر فعليًا، لا اسم font-family المكتوب في CSS فقط:
- * يقيس عرض النص بالسلسلة الكاملة ثم بكل خط مرشّح وحده، ويقبل الخط الذي حُمّل فعلًا وتطابق قياسه.
+ * Detects the font the browser actually uses to render an element, not just the font-family written in CSS:
+ * measures the text with the full stack, then with each candidate alone, and accepts the loaded font whose measurement matches.
  */
 export const FONT_CANDIDATES = ['Thmanyah Serif Display', 'Thmanyah Sans', 'IBM Plex Sans Arabic'] as const;
 

@@ -3,8 +3,8 @@ import { localized } from './i18n.js';
 export const WORK_TYPES = ['asphalt', 'water', 'sewer', 'electricity', 'telecom', 'lighting'] as const;
 export type WorkType = (typeof WORK_TYPES)[number];
 
-/** أنواع الحفر في هذه التجربة. lighting ليس منها. */
-/** أسماء الأنواع بلغة الواجهة/الطلب الحالية */
+/** Excavation types in this prototype. lighting is not one of them. */
+/** Type names in the current UI/request language */
 export const WORK_TYPE_LABELS: Record<WorkType, string> = localized(
   { asphalt: 'سفلتة', water: 'مياه', sewer: 'صرف صحي', electricity: 'كهرباء', telecom: 'اتصالات', lighting: 'إنارة' },
   { asphalt: 'Asphalt', water: 'Water', sewer: 'Sewer', electricity: 'Electricity', telecom: 'Telecom', lighting: 'Lighting' },
@@ -23,30 +23,30 @@ export const EXCAVATION_VALUES = ['yes', 'no', 'unknown'] as const;
 export type Excavation = (typeof EXCAVATION_VALUES)[number];
 export const EXCAVATION_LABELS: Record<Excavation, string> = localized({ yes: 'نعم', no: 'لا', unknown: 'غير محدد' }, { yes: 'Yes', no: 'No', unknown: 'Not specified' });
 
-/** ملخص التنسيق العام: الحقول المسموح مشاركتها بين الجهات فقط */
+/** Public coordination summary: only the fields that may be shared between agencies */
 export interface ProjectSummary {
   project_id: string;
   project_name: string;
   agency: string;
   agency_id: number;
   work_type: WorkType;
-  /** طبيعة العمل: هل يتطلب حفرًا؟ منفصل عن نوع المشروع */
+  /** Work nature: does it require excavation? Separate from the project type */
   requires_excavation: Excavation;
   road_segment_id: string;
   start_date: string;
   end_date: string;
 }
 
-/** المشروع كاملًا مع الملاحظات الداخلية (لجهته أو للأدمن) */
+/** The full project with internal notes (for its agency or an admin) */
 export interface Project extends ProjectSummary {
   notes: string;
 }
 
-/** ملخص المشروع كما يراه المستخدم: notes موجودة فقط إن كان مخوّلًا */
+/** Project summary as the user sees it: notes present only if authorized */
 export interface VisibleProject extends ProjectSummary {
   notes?: string;
   editable: boolean;
-  /** أنواع القيود المؤكدة (ملخص عام للتنسيق) */
+  /** Confirmed constraint types (public coordination summary) */
   constraint_types: ConstraintType[];
 }
 
@@ -64,7 +64,7 @@ export interface CurrentUser {
   role: Role;
   agency_id: number | null;
   agency_name: string | null;
-  /** حساب عرض عام مشترك بين الزوار */
+  /** A public demo account shared between visitors */
   demo?: true;
 }
 
@@ -82,7 +82,7 @@ export const CONSTRAINT_LABELS: Record<ConstraintType, string> = localized(
   { fixed_schedule: 'Fixed schedule', earliest_start: 'No start before', latest_finish: 'Finish no later than', depends_on: 'Starts after project ends' },
 );
 
-/** الشكل المنظّم المشترك للتنسيق (دون النص الأصلي الخاص) */
+/** Shared structured form for coordination (without the private original text) */
 export interface ConstraintSummary {
   constraint_id: number;
   project_id: string;
@@ -91,7 +91,7 @@ export interface ConstraintSummary {
   depends_on_project_id: string | null;
 }
 
-/** القيد كاملًا مع السبب والمصدر (لجهة المشروع أو للأدمن) */
+/** The full constraint with its reason and source (for the project's agency or an admin) */
 export interface ConstraintDetail extends ConstraintSummary {
   reason: string;
   source_document_id: string | null;
@@ -167,38 +167,38 @@ export interface ConflictProject {
 }
 
 export interface Conflict {
-  /** مفتاح ثابت: معرّفا الزوج مرتبين ثم رمز القاعدة */
+  /** Stable key: the sorted pair of IDs, then the rule code */
   key: string;
   rule: RuleCode;
   rule_label: string;
   priority: Priority;
-  /** معرّفا المشروعين مرتبين أبجديًا */
+  /** The two project IDs in alphabetical order */
   project_ids: [string, string];
   road_segment_id: string;
   segment_name: string;
-  /** المشروعان مرتبين زمنيًا (الأسبق بداية أولًا) */
+  /** The two projects in chronological order (earliest start first) */
   projects: [ConflictProject, ConflictProject];
   overlap_days: number | null;
   gap_days: number | null;
-  /** للتداخل: أول وآخر يوم مشترك */
+  /** For an overlap: first and last shared day */
   overlap_start: string | null;
   overlap_end: string | null;
-  /** عنوان إنساني مثل «تداخل المياه والإنارة لمدة 6 أيام» */
+  /** Human-readable title, e.g. "Water and lighting overlap for 6 days" */
   title: string;
-  /** جملة ملخص قصيرة */
+  /** Short summary sentence */
   summary: string;
-  /** الدليل المفصل */
+  /** Detailed evidence */
   explanation: string;
-  /** جملة الإجراء المقترح */
+  /** Suggested action sentence */
   suggestion: string;
-  /** بصمة أساس التنبيه: المقطع وتواريخ الطرفين */
+  /** Alert basis fingerprint: the segment and both sides' dates */
   fingerprint: string;
 }
 
-/** التنبيه كما يُعرض: مع حالة المتابعة والملاحظات */
+/** The alert as displayed: with follow-up status and notes */
 export interface AlertView extends Conflict {
   review_status: ReviewStatus;
-  /** أعيد للمراجعة لأن أساسه تغيّر بعد قرار سابق */
+  /** Returned to review because its basis changed after a previous decision */
   review_reset: boolean;
   notes: AlertNote[];
   can_change_status: boolean;
@@ -213,7 +213,7 @@ export interface DependentCheck {
 
 export type ChangeOutcome = 'resolves' | 'reduces' | 'window_exit' | 'none';
 
-/** حالة تحتاج استكمال بيانات: قاعدة حفر قد تنطبق لكن طبيعة العمل غير محددة */
+/** A case that needs data completion: an excavation rule may apply but the work nature is not specified */
 export interface DataGap {
   key: string;
   rule: 'REWORK_RISK' | 'COORDINATION';
@@ -227,7 +227,7 @@ export interface ScheduleChange {
   scenario_id: string;
   outcome: ChangeOutcome;
   outcome_label: string;
-  /** تنبيهات إعادة حفر اختفت فقط لتجاوز نافذة 90 يومًا مع بقاء الترتيب الخاطئ */
+  /** Rework alerts that disappeared only by leaving the 90-day window while the wrong order remains */
   window_exits: Conflict[];
   data_revision: number;
   project_before: ProjectSummary;
@@ -237,7 +237,7 @@ export interface ScheduleChange {
   added: Conflict[];
   removed: Conflict[];
   persisting: PersistingConflict[];
-  /** فرص التنسيق المتعلقة بالمشروع بعد التغيير (ليست ضررًا) */
+  /** Coordination opportunities related to the project after the change (not a harm) */
   coordination_after: Conflict[];
   related_high_before: number;
   related_high_after: number;
@@ -245,9 +245,9 @@ export interface ScheduleChange {
   related_overlap_after: number;
   violations: ConstraintViolation[];
   dependents: DependentCheck[];
-  /** القيود المؤكدة التي فُحص الموعد مقابلها (للمشروع ولمن يعتمد عليه) */
+  /** Confirmed constraints the schedule was checked against (for the project and those depending on it) */
   checked_constraints: { project_id: string; type: ConstraintType; date_value: string | null; depends_on_project_id: string | null }[];
-  /** تغيّرات حُجبت لأنها لا تخص جهة المستخدم */
+  /** Changes hidden because they do not concern the user's agency */
   hidden_changes: number;
 }
 
@@ -283,7 +283,7 @@ export interface ExtractionResult {
     project_name: FieldEvidence;
     agency_candidate: FieldEvidence;
     work_type: FieldEvidence<WorkType>;
-    /** «يتطلب حفرًا» كما ذُكر صراحة؛ غائب في مسودات أقدم من دعم Gemini */
+    /** "Requires excavation" as explicitly stated; absent in drafts older than Gemini support */
     requires_excavation?: FieldEvidence<Excavation>;
     location_text: FieldEvidence;
     road_segment_candidate: FieldEvidence;
@@ -295,7 +295,7 @@ export interface ExtractionResult {
   other_notes: { text: string; quote: string | null; page: number | null }[];
   model: string;
   provider: 'gemini' | 'mock';
-  /** مصدر النص: طبقة نص PDF/TXT، أو قراءة ضوئية لملف ممسوح عبر Gemini */
+  /** Text source: PDF/TXT text layer, or OCR of a scanned file via Gemini */
   text_source?: 'text' | 'ocr';
 }
 
@@ -319,7 +319,7 @@ export interface DraftEdits {
   start_date: string;
   end_date: string;
   notes: string;
-  /** القيود المقترحة التي أكدها المستخدم (بالفهرس) مع تعديلاته */
+  /** Proposed constraints the user confirmed (by index), with their edits */
   constraints: (ConstraintInput & { source_index: number | null })[];
 }
 
@@ -331,7 +331,7 @@ export interface PersistingConflict {
 }
 
 export interface ImportRowError {
-  /** رقم الصف في الملف، والصف 1 هو صف العناوين */
+  /** Row number in the file; row 1 is the header row */
   row: number;
   project_id: string | null;
   messages: string[];

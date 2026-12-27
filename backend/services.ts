@@ -35,7 +35,7 @@ export const SUMMARY_FIELDS = [
 ] as const;
 
 export const isAdmin = (a: Actor) => a.role === 'admin';
-/** هل يملك المستخدم بيانات هذه الجهة الخاصة (مستندات، ملاحظات، قيود تفصيلية، تعديل)؟ */
+/** Does the user own this agency's private data (documents, notes, detailed constraints, editing)? */
 export const ownsAgency = (a: Actor, agencyId: number) => isAdmin(a) || a.agency_id === agencyId;
 const alertVisible = (a: Actor, c: Conflict) => isAdmin(a) || c.projects.some((p) => p.agency_id === a.agency_id);
 
@@ -83,7 +83,7 @@ export function createServices(repo: Repository) {
     scenarioApplied: db.prepare('UPDATE scenarios SET applied = 1 WHERE scenario_id = ?'),
   };
 
-  /* ---------------- السجل ---------------- */
+  /* ---------------- Audit log ---------------- */
   function audit(
     actor: Actor | null,
     action: string,
@@ -107,13 +107,13 @@ export function createServices(repo: Repository) {
   }
   const PROJECT_AUDIT_FIELDS = ['project_name', 'agency', 'work_type', 'requires_excavation', 'road_segment_id', 'start_date', 'end_date', 'notes'] as const;
 
-  /* ---------------- التحليل والمتابعة ---------------- */
+  /* ---------------- Analysis and follow-up ---------------- */
   const constraintsAll = (): ScenarioConstraint[] => repo.listConstraints().map(toConstraintSummary);
   const analyzeAll = () => analyzeConflicts(repo.listProjects(), repo.listSegments());
 
   /**
-   * يزامن حالات المتابعة مع التنبيهات الحالية: تغيّر الأساس يعيد التنبيه للمراجعة مع حفظ القرار السابق
-   * في التاريخ، والتنبيه الذي اختفى يُعلَّم غير نشط ويُسجَّل أثره.
+   * Syncs follow-up states with the current alerts: a changed basis returns the alert to review while keeping the previous decision
+   * in the history, and an alert that disappeared is marked inactive and its trace is recorded.
    */
   function syncReviews(conflicts: Conflict[], actor: Actor | null = null) {
     const rows = new Map((stmts.reviews.all() as { alert_key: string; status: ReviewStatus; fingerprint: string; active: number }[]).map((r) => [r.alert_key, r]));
@@ -165,7 +165,7 @@ export function createServices(repo: Repository) {
     syncReviews(analyzeAll(), actor);
   }
 
-  /* ---------------- المشاريع ---------------- */
+  /* ---------------- Projects ---------------- */
   function requireProject(id: string): Project {
     const p = repo.getProject(id);
     if (!p) throw new NotFoundError(L(`المشروع ${id} غير موجود.`, `Project ${id} not found.`));
@@ -175,7 +175,7 @@ export function createServices(repo: Repository) {
     if (!ownsAgency(actor, p.agency_id)) throw new ForbiddenError(L('لا تملك صلاحية تعديل مشروع جهة أخرى.', 'You cannot edit another agency\'s project.'));
   }
 
-  /** يحدد الجهة المالكة للمشروع حسب الدور. user لا يستطيع اختيار جهة أخرى. */
+  /** Determines the project's owning agency by role. A user cannot choose another agency. */
   function resolveAgencyFor(actor: Actor, body: Record<string, unknown>, existing?: Project): number {
     const reqId = body.agency_id === undefined || body.agency_id === null || body.agency_id === '' ? null : Number(body.agency_id);
     const reqName = typeof body.agency === 'string' ? body.agency.trim() : '';
@@ -240,8 +240,8 @@ export function createServices(repo: Repository) {
     },
 
     /**
-     * مسار إضافة المشروع الوحيد (النموذج اليدوي والمستند): صلاحية الجهة والتحقق ومنع التكرار والسجل وإعادة الحساب.
-     * within: كتابة مرتبطة تُنفَّذ داخل transaction الإضافة نفسها (مثل تعليم مسودة المستند).
+     * The only add-project path (manual form and document): agency permission, validation, duplicate prevention, audit log and recalculation.
+     * within: a related write executed inside the same insert transaction (such as marking the document draft).
      */
     createProject(actor: Actor, body: Record<string, unknown>, hooks: { within?: (project: Project) => void } = {}): Project {
       const agencyId = resolveAgencyFor(actor, body);
@@ -288,7 +288,7 @@ export function createServices(repo: Repository) {
       return repo.getProject(id)!;
     },
 
-    /** معاينة أثر إضافة/تعديل مشروع قبل الحفظ (لا تكتب ولا تمنع الحفظ إلا للقيود المؤكدة عند الحفظ) */
+    /** Previews the impact of adding or editing a project before saving (writes nothing; only confirmed constraints block saving) */
     previewProject(actor: Actor, body: Record<string, unknown>, existingId: string | null) {
       const existing = existingId ? requireProject(existingId) : undefined;
       if (existing) requireEditable(actor, existing);
@@ -369,7 +369,7 @@ export function createServices(repo: Repository) {
       return n;
     },
 
-    /* ---------------- القيود ---------------- */
+    /* ---------------- Constraints ---------------- */
     addConstraint(actor: Actor, projectId: string, input: Partial<ConstraintInput>, source?: { document_id: string; excerpt: string | null; page: number | null }) {
       const p = requireProject(projectId);
       requireEditable(actor, p);
@@ -424,7 +424,7 @@ export function createServices(repo: Repository) {
     },
     allConstraintSummaries: constraintsAll,
 
-    /* ---------------- التنبيهات ---------------- */
+    /* ---------------- Alerts ---------------- */
     listAlerts(actor: Actor): AlertView[] {
       const conflicts = analyzeAll();
       syncReviews(conflicts);
@@ -465,7 +465,7 @@ export function createServices(repo: Repository) {
       return services.getAlert(actor, key);
     },
 
-    /* ---------------- السيناريوهات والبدائل ---------------- */
+    /* ---------------- Scenarios and alternatives ---------------- */
     simulate(actor: Actor, projectId: string, start: string, end: string, tempConstraints: Partial<ConstraintInput>[] = []): ScheduleChange {
       const p = requireProject(projectId);
       if (!ownsAgency(actor, p.agency_id)) throw new ForbiddenError(L('يمكنك محاكاة مشاريع جهتك فقط.', 'You can only simulate your agency\'s projects.'));
@@ -492,7 +492,7 @@ export function createServices(repo: Repository) {
       return { ...result, options: options.map((o) => storeScenario(actor, o)) };
     },
 
-    /** البدائل نفسها دون حفظ سيناريوهات: للقراءة فقط (يستخدمها مساعد التنسيق) */
+    /** The same alternatives without saving scenarios: read-only (used by the coordination assistant) */
     previewOptions(actor: Actor, projectId: string, maxDelay = 30): ScheduleOptionsResult {
       const p = requireProject(projectId);
       if (!ownsAgency(actor, p.agency_id)) throw new ForbiddenError(L('يمكنك طلب بدائل لمشاريع جهتك فقط.', 'You can only request alternatives for your agency\'s projects.'));
@@ -530,14 +530,14 @@ export function createServices(repo: Repository) {
       return { project: repo.getProject(sc.project_id)!, data_revision: revision };
     },
 
-    /** حالات تحتاج استكمال «يتطلب حفرًا» ضمن نطاق المستخدم */
+    /** Cases within the user's scope that need "requires excavation" to be completed */
     listDataGaps(actor: Actor) {
       const projects = repo.listProjects();
       const byId = new Map(projects.map((p) => [p.project_id, p]));
       return findDataGaps(projects).filter((g) => isAdmin(actor) || g.project_ids.some((id) => byId.get(id)?.agency_id === actor.agency_id));
     },
 
-    /** صفحة المشروع: التنبيهات والسجل والمستندات حسب الصلاحية */
+    /** Project page: alerts, log and documents, according to permissions */
     projectActivity(actor: Actor, id: string) {
       const p = requireProject(id);
       const own = ownsAgency(actor, p.agency_id);
@@ -555,7 +555,7 @@ export function createServices(repo: Repository) {
       return { alerts, audit: own ? audit : null, documents, gaps };
     },
 
-    /* ---------------- السجل والتقارير واللوحة ---------------- */
+    /* ---------------- Audit log, reports and dashboard ---------------- */
     listAudit(actor: Actor, limit = 100): AuditEntry[] {
       const rows = stmts.auditList.all(isAdmin(actor) && !actor.demo ? limit : 1000) as {
         id: number;
@@ -571,7 +571,7 @@ export function createServices(repo: Repository) {
       for (const r of rows) {
         const related = JSON.parse(r.related_agency_ids) as number[];
         if (!isAdmin(actor) && !related.includes(actor.agency_id!)) continue;
-        // زائر العرض لا يرى حركة الحسابات ولا أسماء ملفات غيره
+        // Demo visitors do not see account activity or other users' file names
         if (actor.demo && ['user', 'document', 'draft'].includes(r.entity_type)) continue;
         out.push({ id: r.id, at: r.at, actor_name: r.actor_name, action: r.action, entity_type: r.entity_type, entity_id: r.entity_id, changes: JSON.parse(r.changes_json) });
         if (out.length >= limit) break;
@@ -634,14 +634,14 @@ export function createServices(repo: Repository) {
     },
   };
 
-  /** يخزّن السيناريو مع رقم مراجعة البيانات ويُرشّح ما يعرضه للمستخدم */
+  /** Stores the scenario with the data revision and filters what is shown to the user */
   function storeScenario(actor: Actor, core: ChangeCore): ScheduleChange {
     const id = `SC-${randomUUID().slice(0, 8).toUpperCase()}`;
     stmts.scenarioInsert.run(id, actor.user_id, core.project_after.project_id, core.project_after.start_date, core.project_after.end_date, repo.revision());
     return shapeChange(actor, core, id);
   }
 
-  /** يطبّق صلاحيات العرض على نتيجة التغيير (يحجب تفاصيل جهات أخرى) */
+  /** Applies view permissions to the change result (hides other agencies' details) */
   function shapeChange(actor: Actor, core: ChangeCore, id: string): ScheduleChange {
     const revision = repo.revision();
     const visible = (c: Conflict) => alertVisible(actor, c);

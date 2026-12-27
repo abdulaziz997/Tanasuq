@@ -60,7 +60,7 @@ describe('تصنيف البدائل', () => {
   });
 
   it('تأخير الحفر خارج نافذة 90 يومًا لا يُعد حلًا لإعادة الحفر', () => {
-    // P04 يبدأ بعد سفلتة P03 بـ15 يومًا؛ تأخيره 80 يومًا يجعل الفاصل 95 فيختفي التنبيه شكليًا فقط
+    // P04 starts 15 days after P03's asphalting; delaying it 80 days makes the gap 95, so the alert disappears only nominally
     const exit = computeChange(projects, segments, [], 'P04', '2027-04-15', '2027-04-26');
     expect(exit.removed.map((c) => c.rule)).toEqual(['REWORK_RISK']);
     expect(exit.outcome).toBe('window_exit');
@@ -91,7 +91,7 @@ describe('CSV مع حقل الحفر', () => {
       expect(csv.split('\r\n')[0]).toContain('requires_excavation');
       const gaps = (await admin.get('/data-gaps')).body as unknown[];
       expect(Array.isArray(gaps)).toBe(true);
-      // تحديث المشروع يحفظ القيمة
+      // Updating the project keeps the value
       const p40 = (await admin.get('/projects/P40')).body.project;
       expect((await admin.put('/projects/P40', { ...p40, requires_excavation: 'no' })).body.requires_excavation).toBe('no');
     } finally {

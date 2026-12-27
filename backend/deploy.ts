@@ -1,6 +1,6 @@
 /**
- * إعدادات النشر العام (Railway): مكان التخزين الدائم، وحسابا العرض، وحدود الطلبات، وترويسات الأمان.
- * كلها غير مفعّلة في التشغيل المحلي: الحدود والكوكي الآمنة بـTANASEQ_PUBLIC=1، والدخول السريع بـTANASEQ_DEMO=1.
+ * Public deployment settings (Railway): persistent storage location, demo accounts, rate limits and security headers.
+ * All are off locally: rate limits and secure cookies need TANASEQ_PUBLIC=1, and quick sign-in needs TANASEQ_DEMO=1.
  */
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import path from 'node:path';
@@ -16,7 +16,7 @@ type Env = Record<string, string | undefined>;
 export const isPublicMode = (env: Env = process.env) => env.TANASEQ_PUBLIC === '1';
 export const isDemoMode = (env: Env = process.env) => env.TANASEQ_DEMO === '1';
 
-/** مكان القاعدة والملفات الخاصة. في النشر العام يلزم مجلد دائم، وإلا ضاعت البيانات مع كل نشر. */
+/** Location of the database and private files. Public deployment requires a persistent directory; otherwise data is lost on every deploy. */
 export function storagePaths(env: Env = process.env) {
   const root = env.TANASEQ_DATA_DIR || env.RAILWAY_VOLUME_MOUNT_PATH;
   if (isPublicMode(env) && !root && !env.TANASEQ_DB) {
@@ -28,7 +28,7 @@ export function storagePaths(env: Env = process.env) {
   };
 }
 
-/* ---------------- حسابا العرض ---------------- */
+/* ---------------- Demo accounts ---------------- */
 
 export const DEMO_ACCOUNTS = {
   admin: { username: 'demo.admin', display_name: 'Demo Admin', role: 'admin', agency: null },
@@ -36,8 +36,8 @@ export const DEMO_ACCOUNTS = {
 } as const satisfies Record<Role, { username: string; display_name: string; role: Role; agency: string | null }>;
 
 /**
- * ينشئ حسابي العرض عند تفعيل الدخول السريع ويعطّلهما (وجلساتهما) عند إيقافه.
- * كلمة المرور عشوائية ولا تُعرض ولا تُسجَّل، فالدخول إليهما من زر العرض فقط.
+ * Creates the demo accounts when quick sign-in is enabled and disables them (and their sessions) when it is turned off.
+ * The password is random and never shown or logged, so they are reachable only through the demo buttons.
  */
 export async function syncDemoAccounts(accounts: Accounts, repo: Repository, enabled: boolean) {
   for (const d of Object.values(DEMO_ACCOUNTS)) {
@@ -56,10 +56,10 @@ export async function syncDemoAccounts(accounts: Accounts, repo: Repository, ena
   }
 }
 
-/** أقصى عدد مشاريع يصل إليه زوار العرض (كشف التعارض يقارن المشاريع ببعضها) */
+/** Maximum number of projects demo visitors can reach (conflict detection compares projects pairwise) */
 export const DEMO_MAX_PROJECTS = 200;
 
-/** يمنع حسابي العرض المشتركين من تغيير الحسابات وكلمات المرور */
+/** Prevents the shared demo accounts from changing accounts and passwords */
 export function blockDemo(req: Request, res: Response, next: NextFunction) {
   if (req.actor && isDemoUsername(req.actor.username)) {
     return res.status(403).json({ error: L('إدارة الحسابات وكلمات المرور موقوفة في العرض العام.', 'Account and password changes are disabled in the public demo.') });
@@ -67,15 +67,15 @@ export function blockDemo(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-/* ---------------- حدود الطلبات ---------------- */
+/* ---------------- Rate limits ---------------- */
 
-/** عنوان الزائر: خلف وسيط Railway يصل في X-Real-IP، ومحليًا من الاتصال نفسه */
+/** Visitor address: from X-Real-IP behind Railway's proxy, or from the connection itself locally */
 export const clientIp = (req: Request, publicMode: boolean) => (publicMode && req.get('x-real-ip')) || req.ip || req.socket.remoteAddress || 'local';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 
-/** عدّاد بنافذة زمنية في الذاكرة؛ يكفي لأن الخدمة نسخة واحدة (القرص الدائم لا يدعم أكثر) */
+/** In-memory time-window counter; sufficient because the service runs as a single instance (the persistent volume supports no more) */
 function limit(max: number, windowMs: number, key: (req: Request) => string): RequestHandler {
   const hits = new Map<string, { count: number; until: number }>();
   return (req, res, next) => {
@@ -90,7 +90,7 @@ function limit(max: number, windowMs: number, key: (req: Request) => string): Re
   };
 }
 
-/** حدود النشر العام، كل حد لكل زائر. */
+/** Public deployment limits, each applied per visitor. */
 export function publicLimits() {
   const ip = (req: Request) => clientIp(req, true);
   const isWrite = (req: Request) => !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
@@ -103,7 +103,7 @@ export function publicLimits() {
   };
 }
 
-/* ---------------- ترويسات الأمان ---------------- */
+/* ---------------- Security headers ---------------- */
 
 const CSP = [
   "default-src 'self'",
@@ -123,7 +123,7 @@ export const securityHeaders: RequestHandler = (_req, res, next) => {
   res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
-  // خادم الخرائط OpenStreetMap يحتاج أصل الموقع في Referer
+  // The OpenStreetMap tile server needs the site origin in the Referer
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 };

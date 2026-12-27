@@ -10,7 +10,7 @@ export interface SeedFiles {
   segmentsCsv: string;
 }
 
-/** أعمدة جدول المشاريع في الإصدار 1 (قبل جدول الجهات) */
+/** Project table columns in version 1 (before the agencies table) */
 export const PROJECT_FIELDS_V1 = REQUIRED_CSV_FIELDS;
 
 export function readSeedFiles(dataDir: string): SeedFiles {
@@ -33,7 +33,7 @@ export function parseSeedSegments(csv: string): RoadSegment[] {
   });
 }
 
-/** مشاريع البداية بصيغة الإصدار 1 (اسم الجهة نصًا). */
+/** Initial projects in version 1 format (agency name as text). */
 export function parseSeedProjects(csv: string) {
   const parsed = parseCsv(csv, REQUIRED_CSV_FIELDS);
   if (parsed.fatal) throw new Error(`ملف المشاريع غير صالح: ${parsed.fatal}`);
@@ -46,9 +46,9 @@ export function parseSeedProjects(csv: string) {
 }
 
 /**
- * قيم «يتطلب حفرًا» لمشاريع العرض المعروفة فقط، وفق سيناريو العرض الموثق:
- * المياه والصرف والكهرباء والاتصالات تتطلب حفرًا، والسفلتة لا، وصيانة الإنارة P02 لا تتطلب حفرًا.
- * تُطبّق فقط على صف يطابق بيانات العرض الأصلية (المعرّف والاسم والنوع) حتى لا نخمّن بيانات المستخدم.
+ * "Requires excavation" values for the known demo projects only, following the documented demo scenario:
+ * water, sewer, electricity and telecom require excavation; asphalting does not, and neither does lighting maintenance P02.
+ * Applied only to a row matching the original demo data (ID, name and type), so user data is never guessed.
  */
 export const DEMO_EXCAVATION: Record<string, { project_name: string; legacy_name?: string; work_type: string; value: Excavation }> = {
   P01: { project_name: 'تمديد شبكة مياه', legacy_name: 'تمديد مياه تجريبي', work_type: 'water', value: 'yes' },
@@ -71,8 +71,8 @@ export function demoExcavationFor(p: { project_id: string; project_name: string;
 }
 
 /**
- * أسماء العرض القديمة (بلاحقة «تجريبي») وما يقابلها من أسماء طبيعية.
- * يستخدمها الترحيل 4 لتحديث الصفوف المطابقة حرفيًا فقط؛ ما عدّله المستخدم يبقى كما هو.
+ * Old demo names (with the Arabic suffix for "demo") and their natural replacements.
+ * Migration 4 uses them to update exactly matching rows only; anything the user edited stays as is.
  */
 export const DEMO_RENAMES = {
   agencies: [

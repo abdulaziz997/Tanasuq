@@ -1,6 +1,6 @@
 import { currentLang, localized } from '../../shared/i18n';
 
-/** أسماء عمليات السجل بلغتين (المفتاح ثابت في قاعدة البيانات) */
+/** Audit action names in both languages (the key is fixed in the database) */
 export const AUDIT_ACTIONS: Record<string, string> = localized(
   {
     login: 'تسجيل دخول',
@@ -52,7 +52,7 @@ export const AUDIT_ACTIONS: Record<string, string> = localized(
   },
 );
 
-/** أسماء الحقول في السجل */
+/** Field names in the audit log */
 export const FIELD_LABELS: Record<string, string> = localized(
   {
     project_name: 'الاسم',
@@ -121,7 +121,7 @@ export const REVIEW_STATUS_TEXT: Record<string, string> = localized(
 
 const EXCAVATION_TEXT: Record<string, string> = localized({ yes: 'نعم', no: 'لا', unknown: 'غير محدد' }, { yes: 'Yes', no: 'No', unknown: 'Not specified' });
 
-/** قيم كتبها النظام نفسه في السجل بالعربية (ليست بيانات مستخدم) فتُعرض مترجمة */
+/** Values the system itself wrote to the log in Arabic (not user data), shown translated */
 const SYSTEM_VALUES_EN: Record<string, string> = { 'لم يعد التنبيه قائمًا': 'No longer active', النظام: 'System' };
 
 export const systemText = (v: string) => (currentLang() === 'en' ? (SYSTEM_VALUES_EN[v] ?? v) : v);

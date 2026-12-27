@@ -1,61 +1,61 @@
 @import 'tailwindcss';
 
-/* شاشات سطح المكتب القصيرة (مثل 1366×768): تضييق المؤشرات حتى تتسع قائمة المراجعة */
+/* Short desktop screens (e.g. 1366×768): compact indicators so the review list fits */
 @custom-variant short (@media (min-width: 1024px) and (max-height: 860px));
 
 /*
- * Design tokens — هوية «تناسق» 5: عاجي دافئ + فحمي للهيكل + برتقالي للإجراء فقط.
- * الوضع الفاتح هو الافتراضي (مناسب للبروجكتر)، والوضع الداكن السابق اختياري عبر html[data-theme='dark'].
- * لا أبيض ناصع في المساحات الكبيرة. أزرار الإجراء بـ action (#D04208) لأن الأبيض على #E34B0A تباينه 3.98:1؛
- * #E34B0A للإبراز (accent): العنصر النشط والعلامات والخطوط.
+ * Design tokens — Tanaseq identity 5: warm ivory + charcoal for structure + orange for actions only.
+ * Light mode is the default (suits projectors); the earlier dark mode is optional via html[data-theme='dark'].
+ * No pure white on large areas. Action buttons use action (#D04208) because white on #E34B0A has a contrast of 3.98:1;
+ * #E34B0A is for emphasis (accent): the active item, markers and lines.
  */
 @theme {
-  /* خط واحد لكل الواجهة: ثمانية سيرف ديسبلاي المثبّت محليًا؛ ثمانية سانس ثم IBM Plex بديلان */
+  /* One font for the whole UI: locally installed Thmanyah Serif Display, with Thmanyah Sans then IBM Plex as fallbacks */
   --font-sans: 'Thmanyah Serif Display', 'Thmanyah Sans', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
   --font-display: 'Thmanyah Serif Display', 'Thmanyah Sans', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
   --font-heading: 'Thmanyah Serif Display', 'Thmanyah Sans', 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
 
-  /* خلفية الصفحات والنص المباشر عليها (تتبدل مع الوضع) */
+  /* Page background and the text placed directly on it (changes with the theme) */
   --color-canvas: #efe3d1;
   --color-canvas-2: #e4d3bc;
   --color-on-canvas: #2b211b;
   --color-on-canvas-muted: #5e4b3c;
   --color-canvas-line: #d6c3ac;
 
-  /* الهيكل: شريط علوي رملي فاتح وشريط أيقونات بيج أغمق قليلًا؛ لا أسود */
+  /* Structure: a light sand top bar and a slightly darker beige icon rail; no black */
   --color-chrome: #f7eee2;
   --color-rail: #e9dac6;
   --color-rail-hover: #dfccb4;
-  /* بني ترابي داكن للعناصر الداكنة الصغيرة (التلميحات، زر التشغيل، لوحة الدخول) */
+  /* Dark earthy brown for small dark elements (tooltips, play button, sign-in panel) */
   --color-charcoal: #3a2a20;
   --color-charcoal-2: #4a3729;
   --color-charcoal-3: #5c4636;
 
-  --color-ink: #2b211b; /* بني شديد الغمق للعناوين والنص */
+  --color-ink: #2b211b; /* Very dark brown for headings and text */
   --color-ink-2: #3a2a20;
   --color-ink-soft: #4a3729;
-  --color-surface: #fbf4e9; /* البطاقات واللوحات */
-  --color-paper: #f3e8d7; /* مناطق داخلية ورؤوس الجداول */
+  --color-surface: #fbf4e9; /* Cards and panels */
+  --color-paper: #f3e8d7; /* Inner areas and table headers */
   --color-surface-2: #e7d7c1;
   --color-surface-hover: #f6ebdb;
   --color-field: #fdf8f0;
-  --color-body: #2b211b; /* 14.9:1 على البطاقة */
-  --color-muted: #5e4b3c; /* 7.5:1 على البطاقة */
+  --color-body: #2b211b; /* 14.9:1 on the card */
+  --color-muted: #5e4b3c; /* 7.5:1 on the card */
   --color-subtle: #7a6553; /* 5.0:1 */
   --color-line: #d6c3ac;
   --color-line-strong: #c2ab90;
   --color-line-soft: #e8dac6;
 
-  --color-accent: #c85a24; /* برتقالي محروق: العنصر النشط والعلامات */
-  --color-action: #b8501f; /* أزرار رئيسية: أبيض عليه 5.0:1 */
+  --color-accent: #c85a24; /* Burnt orange: the active item and markers */
+  --color-action: #b8501f; /* Primary buttons: white on it is 5.0:1 */
   --color-action-strong: #93401a;
   --color-action-bg: #f6dfcb;
 
-  /* ألوان دلالية: الخط/العلامة بلون صريح، والنص بدرجة أغمق تحقق التباين */
+  /* Semantic colors: a vivid color for lines/markers, and a darker shade for text that meets contrast */
   --color-high: #b42318;
   --color-high-bg: #f8ddd5;
   --color-high-line: #d3312b;
-  --color-medium: #8a5300; /* فرصة تنسيق */
+  --color-medium: #8a5300; /* Coordination opportunity */
   --color-medium-bg: #f7e6c3;
   --color-medium-line: #d58a00;
   --color-clear: #066a4d;
@@ -80,7 +80,7 @@
   --animate-page-in: page-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-/* الوضع الداكن الاختياري: خلفية فحمية وبطاقات عاجية مطفأة كما في النسخة السابقة */
+/* Optional dark mode: charcoal background and muted ivory cards, as in the previous version */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-canvas: #121212;
@@ -119,12 +119,12 @@
   body {
     @apply bg-canvas font-sans text-on-canvas antialiased;
     font-size: 16px;
-    /* العربية تحتاج سطرًا أوسع، ولا تباعد بين الحروف */
+    /* Arabic needs a taller line height and no letter spacing */
     line-height: 1.75;
     letter-spacing: 0;
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'kern' 1;
-    /* أوزان حقيقية فقط (300/400/500/700/900)؛ لا تسميك أو إمالة اصطناعية */
+    /* Real weights only (300/400/500/700/900); no synthetic bold or italics */
     font-synthesis: none;
     text-rendering: optimizeLegibility;
   }
@@ -173,18 +173,18 @@
   }
 }
 
-/* البطاقات الكريمية تحمل لون النص الداكن افتراضيًا في الوضعين (أدوات النص تتغلب عليه) */
+/* Cream cards carry the dark text color by default in both themes (text utilities override it) */
 :where(.bg-surface, .bg-paper, dialog) {
   color: var(--color-body);
 }
 
-/* ---------- الخريطة ---------- */
-/* خلفية فاتحة محايدة دافئة: الشوارع واضحة ومطفأة حتى لا تنافس مسارات المشاريع (تلوين البلاطات فقط) */
+/* ---------- Map ---------- */
+/* Warm neutral light background: streets are clear but muted so they do not compete with project paths (tints tiles only) */
 .map-tiles.leaflet-container {
   background: #e9dcc6;
 }
 .map-tiles .leaflet-tile-pane {
-  /* رملية فاتحة لكن أوضح: الطرق وحدود الأحياء مقروءة على البروجكتر دون منافسة المسارات */
+  /* Light sand but clearer: roads and district borders are readable on a projector without competing with the paths */
   filter: grayscale(0.55) sepia(0.32) saturate(0.95) brightness(0.97) contrast(1.12);
 }
 :root[data-theme='dark'] .map-tiles.leaflet-container {
@@ -225,7 +225,7 @@
 .map-tiles .leaflet-bar a:hover {
   background: var(--color-paper);
 }
-/* أزرار التكبير أعلى يسار الخريطة؛ تنزاح بجانب لوحة التفاصيل حين تُفتح حتى لا تغطيها */
+/* Zoom buttons at the top left of the map; they shift beside the details panel when it opens so it does not cover them */
 .map-workspace .leaflet-top {
   transition: transform 280ms var(--ease-out-soft);
 }
@@ -233,7 +233,7 @@
   [data-panel='true'] .map-workspace .leaflet-top.leaflet-left {
     transform: translateX(440px);
   }
-  /* الإنجليزية: اللوحة يمينًا فتنزاح أزرار التكبير يسارًا */
+  /* English: the panel is on the right, so the zoom buttons shift left */
   [data-panel='true'] .map-workspace .leaflet-top.leaflet-right {
     transform: translateX(-440px);
   }
@@ -247,13 +247,13 @@
   }
 }
 @media (max-width: 1023px) {
-  /* فوق شريط التنقل السفلي والشريط الزمني على الجوال */
+  /* Above the bottom navigation bar and the timeline on mobile */
   .map-workspace .leaflet-bottom {
     bottom: 208px;
   }
 }
 
-/* الشريط الزمني: مسار رفيع يمتلئ بالبرتقالي حتى اليوم المختار، ومقبض واضح قابل للمس */
+/* Timeline: a thin track filled with orange up to the selected day, with a clear touch-friendly handle */
 .timeline-range {
   appearance: none;
   height: 28px;
@@ -312,7 +312,7 @@
   border-radius: 6px;
 }
 
-/* مؤشرات التعارض: كبيرة وواضحة على البروجكتر؛ الشكل والرمز يميزان النوع لا اللون وحده */
+/* Conflict indicators: large and clear on a projector; shape and icon distinguish the type, not color alone */
 .alert-pin {
   position: relative;
   display: grid;
@@ -369,12 +369,12 @@
   .alert-pin {
     animation: pin-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
-  /* نبض خفيف للمؤشر المحدد فقط */
+  /* Subtle pulse for the selected indicator only */
   .alert-pin.is-selected::before {
     animation: pin-pulse 1.8s ease-out infinite;
   }
 }
-/* أسماء الشريط الجانبي: تظهر وتختفي بانتقال سلس في الاتجاهين */
+/* Sidebar labels: fade smoothly in and out in both directions */
 .rail-label {
   max-width: 0;
   margin-inline-start: 0;
@@ -388,7 +388,7 @@
     opacity 160ms ease-out,
     transform 240ms var(--ease-out-soft);
 }
-/* LTR: الاسم يدخل من اليسار */
+/* LTR: the label enters from the left */
 [dir='ltr'] .rail-label {
   transform: translateX(-8px);
 }
@@ -401,7 +401,7 @@
   transition-delay: 0ms, 0ms, 60ms, 0ms;
 }
 
-/* تبديل محتوى لوحة التفاصيل عند اختيار تنبيه آخر دون إغلاقها */
+/* Swaps the details panel content when another alert is selected, without closing it */
 @media (prefers-reduced-motion: no-preference) {
   .detail-swap {
     animation: swap-in 220ms var(--ease-out-soft) both;
@@ -438,7 +438,7 @@
   }
 }
 
-/* لوحة التفاصيل: Slide + Fade من اليسار على سطح المكتب، ومن الأسفل كـ Bottom Sheet على الجوال */
+/* Details panel: slide + fade from the left on desktop, and from the bottom as a bottom sheet on mobile */
 @media (prefers-reduced-motion: no-preference) {
   .detail-panel {
     animation: panel-in 280ms var(--ease-out-soft) both;
@@ -446,7 +446,7 @@
   .detail-panel[data-closing] {
     animation: panel-out 200ms ease-in both;
   }
-  /* الإنجليزية: اللوحة جهة اليمين فتنزلق من اليمين */
+  /* English: the panel is on the right, so it slides in from the right */
   [dir='ltr'] .detail-panel {
     animation-name: panel-in-ltr;
   }
@@ -497,14 +497,14 @@
   }
 }
 
-/* انتقال بسيط للمسارات عند تغيّر الفترة أو الفلتر أو التحديد */
+/* Simple path animation when the period, filter or selection changes */
 @media (prefers-reduced-motion: no-preference) {
   .map-tiles .leaflet-overlay-pane path {
     animation: fade-in 260ms ease-out;
   }
 }
 
-/* أقسام لوحة التفاصيل: فواصل خفيفة ومسافات مريحة؛ الصناديق المؤطرة تبقى دون فاصل */
+/* Details panel sections: light dividers and comfortable spacing; framed boxes have no divider */
 .detail-sections > * + * {
   margin-top: 16px;
 }
@@ -513,9 +513,9 @@
   padding-top: 16px;
 }
 
-/* في طبقة components حتى تتغلب عليها أدوات Tailwind (مثل الصف المحدد) */
+/* In the components layer so Tailwind utilities can override it (e.g. the selected row) */
 @layer components {
-/* ---------- الجداول ---------- */
+/* ---------- Tables ---------- */
 .data-table thead th {
   position: sticky;
   top: 0;
@@ -534,7 +534,7 @@
   background: var(--color-surface-hover);
 }
 
-/* بطاقات قابلة للنقر: ارتفاع بسيط عند المرور */
+/* Clickable cards: slight lift on hover */
 .lift {
   transition:
     transform 180ms var(--ease-out-soft),
@@ -548,7 +548,7 @@
   }
 }
 
-/* Skeleton: لمعان هادئ على قاعدة عاجية */
+/* Skeleton: quiet shimmer on an ivory base */
 .skeleton {
   border-radius: 10px;
   background: linear-gradient(90deg, var(--color-paper) 0%, var(--color-surface-2) 40%, var(--color-paper) 80%) 0 0 / 300% 100%;
@@ -566,14 +566,14 @@
   }
 }
 
-/* معرّفات وتواريخ لاتينية معزولة داخل نص عربي */
+/* Latin IDs and dates isolated inside Arabic text */
 .ltr {
   direction: ltr;
   unicode-bidi: isolate;
   display: inline-block;
 }
 
-/* علامة المسار الهندسية: خط برتقالي قصير قبل عناوين الأقسام */
+/* Geometric path mark: a short orange line before section headings */
 .route-tick {
   position: relative;
   padding-inline-start: 14px;
@@ -589,7 +589,7 @@
   border: 2px solid var(--color-accent);
 }
 
-/* شريط اللوحة: سطح فحمي مسطح؛ الطابع الهندسي يأتي من رسمة المسارات فقط */
+/* Panel bar: flat charcoal surface; the geometric character comes from the path drawing only */
 .leaflet-container {
   font-family: var(--font-sans);
 }
@@ -602,7 +602,7 @@
   text-align: left;
 }
 
-/* درج جانبي من نهاية السطر */
+/* Side drawer from the inline end */
 dialog.drawer {
   margin: 0;
   margin-inline-start: auto;
@@ -643,7 +643,7 @@ dialog.drawer {
   }
 }
 
-/* الطباعة: A4 دون التنقل والأزرار، والرسوم SVG تُطبع دون الحاجة لخلفيات */
+/* Printing: A4 without navigation or buttons; SVG charts print without needing backgrounds */
 @page {
   size: A4;
   margin: 14mm;

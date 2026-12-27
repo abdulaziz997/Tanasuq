@@ -12,8 +12,8 @@ export interface Migration {
 }
 
 /**
- * migrations مرقمة. كل واحدة تعمل داخل transaction وتضبط PRAGMA user_version،
- * فإعادة التشغيل تتخطى ما طُبّق ولا تفقد بيانات. لا زراعة إلا في قاعدة جديدة (الإصدار 1).
+ * Numbered migrations. Each runs inside a transaction and sets PRAGMA user_version,
+ * so a restart skips what was applied and loses no data. Seeding happens only in a new database (version 1).
  */
 export const MIGRATIONS: Migration[] = [
   {
@@ -216,7 +216,7 @@ export const MIGRATIONS: Migration[] = [
     up(db) {
       db.exec(`ALTER TABLE projects ADD COLUMN requires_excavation TEXT NOT NULL DEFAULT 'unknown'
         CHECK (requires_excavation IN ('yes','no','unknown'))`);
-      // مشاريع العرض المعروفة فقط، وبشرط تطابقها مع البيانات الأصلية؛ غيرها يبقى «غير محدد»
+      // Known demo projects only, and only if they match the original data; all others stay "not specified"
       const set = db.prepare(`UPDATE projects SET requires_excavation = ? WHERE project_id = ? AND project_name = ? AND work_type = ?`);
       for (const [id, d] of Object.entries(DEMO_EXCAVATION)) {
         set.run(d.value, id, d.project_name, d.work_type);
@@ -228,7 +228,7 @@ export const MIGRATIONS: Migration[] = [
     version: 4,
     name: 'أسماء طبيعية لبيانات العرض دون لاحقة «تجريبي»',
     up(db) {
-      // تطابق حرفي فقط: أي اسم عدّله المستخدم يبقى كما هو
+      // Exact match only: any name the user edited stays as is
       const agency = db.prepare(`UPDATE agencies SET name = @to WHERE name = @from AND NOT EXISTS (SELECT 1 FROM agencies WHERE name = @to)`);
       for (const [from, to] of DEMO_RENAMES.agencies) agency.run({ from, to });
       const segment = db.prepare(`UPDATE road_segments SET segment_name = ? WHERE road_segment_id = ? AND segment_name = ?`);
@@ -244,8 +244,8 @@ export const MIGRATIONS: Migration[] = [
 export const LATEST_VERSION = MIGRATIONS.at(-1)!.version;
 
 /**
- * يأخذ نسخة متسقة عبر SQLite backup API قبل ترحيل قاعدة موجودة.
- * يعيد مسار النسخة أو null للقواعد الجديدة/الذاكرة.
+ * Takes a consistent copy via the SQLite backup API before migrating an existing database.
+ * Returns the backup path, or null for new or in-memory databases.
  */
 export async function backupBeforeMigrations(db: Database.Database, dbPath: string): Promise<string | null> {
   const version = db.pragma('user_version', { simple: true }) as number;

@@ -38,7 +38,7 @@ export function ProjectsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // رابط «إضافة مشروع» من اللوحة (?new=1) يفتح النموذج مباشرة
+  // The "Add project" link from the dashboard (?new=1) opens the form directly
   const formOpen = modal?.kind === 'form' || (newParam === '1' && Boolean(load.data));
   const formProject = modal?.kind === 'form' ? modal.project : null;
   const closeForm = () => {
@@ -62,12 +62,12 @@ export function ProjectsPage() {
   const filtered = Boolean(agency || type || segment || q);
   const preview = projects.find((p) => p.project_id === selectedId) ?? null;
   const toggleRow = (id: string) => setSelected(id === selectedId ? '' : id);
-  // الضغط على أي مكان في الصف يفتح المعاينة، عدا الروابط والأزرار داخله
+  // Clicking anywhere in the row opens the preview, except links and buttons inside it
   const onRowClick = (e: MouseEvent<HTMLTableRowElement>, id: string) => {
     if ((e.target as HTMLElement).closest('a, button, input, select')) return;
     toggleRow(id);
   };
-  // مع المعاينة الجانبية تُخفى أيقونات الإجراءات (متاحة داخل المعاينة) ليبقى الجدول مقروءًا
+  // With the side preview open, action icons are hidden (available inside the preview) to keep the table readable
   const sidePreview = wide && preview !== null;
   const previewPanel = preview ? (
     <ProjectPreview
@@ -277,7 +277,7 @@ export function ProjectsPage() {
                       </td>
                       <td className="px-3 py-4 whitespace-nowrap">{segmentNames.get(p.road_segment_id) ?? p.road_segment_id}</td>
                       <td className="px-3 py-4 whitespace-nowrap">
-                        {/* البداية والنهاية بسطرين معنونين حتى لا تُقرآ تاريخًا واحدًا */}
+                        {/* Start and end on two labelled lines so they are not read as one date */}
                         <span className="grid grid-cols-[auto_auto] justify-start gap-x-2 gap-y-1.5">
                           <span className="text-[14px] text-muted">{T.common.from}</span>
                           <Ltr className="font-semibold text-ink">{p.start_date}</Ltr>
@@ -329,7 +329,7 @@ export function ProjectsPage() {
           {wide && previewPanel ? <div className="sticky top-[84px]">{previewPanel}</div> : null}
         </div>
       )}
-      {/* على الشاشات الأصغر: المعاينة لوحة جانبية منزلقة */}
+      {/* On smaller screens: the preview is a sliding side panel */}
       <Dialog drawer open={!wide && preview !== null} onClose={() => setSelected('')} title={T.projects.previewTitle}>
         {!wide ? previewPanel : null}
       </Dialog>
@@ -491,7 +491,7 @@ function IconLink({ label, to, children }: { label: string; to: string; children
   );
 }
 
-/** معاينة مختصرة للمشروع المختار: الموقع والمدة والتنبيهات المرتبطة وروابط سريعة. */
+/** Compact preview of the selected project: location, duration, related alerts and quick links. */
 function ProjectPreview({
   p,
   segmentName,

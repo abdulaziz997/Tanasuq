@@ -8,14 +8,14 @@ const daysWord = (n: number) => T.common.days(n);
 
 const STEPS = [1, 2, 5, 7, 10, 14, 30, 60, 90];
 const FULL_W = 640;
-const PAD_L = 92; // عمود التسميات (يسار، لأن المحور LTR)
+const PAD_L = 92; // Label column (left, because the axis is LTR)
 const PAD_R = 16;
 const ROW_H = 30;
 const TOP = 26;
 
 /**
- * مقياس زمني موحد: يوم d يبدأ عند x(d) وينتهي عند x(d+1)، فالبداية والنهاية مشمولتان.
- * الأشرطة والتدريج وتظليل التداخل كلها من هذه الدالة.
+ * Unified time scale: day d starts at x(d) and ends at x(d+1), so both start and end are inclusive.
+ * Bars, ticks and overlap shading all come from this function.
  */
 export function makeScale(minDay: number, maxDay: number, width = FULL_W) {
   const total = maxDay - minDay + 1;
@@ -24,11 +24,11 @@ export function makeScale(minDay: number, maxDay: number, width = FULL_W) {
 }
 
 /**
- * الدليل الزمني بـSVG: منطقة الرسم LTR صراحة (الأقدم يسارًا والأحدث يمينًا) بينما تبقى الصفحة RTL.
- * يطبع بالأبيض والأسود دون الاعتماد على خلفيات CSS: تعبئة SVG وحدود وتسميات.
+ * SVG time evidence: the drawing area is explicitly LTR (oldest left, newest right) while the page stays RTL.
+ * Prints in black and white without relying on CSS backgrounds: SVG fills, borders and labels.
  */
 export function EvidenceTimeline({ conflict, compact = false }: { conflict: Conflict; compact?: boolean }) {
-  // في اللوحات الضيقة: عرض أصغر وخط أكبر حتى يبقى النص مقروءًا بعد التحجيم
+  // In narrow panels: smaller width and larger font so text stays readable after scaling
   const W = compact ? 360 : FULL_W;
   const fs = (n: number) => (compact ? n + 2 : n);
   const uid = useId().replace(/:/g, '');
@@ -83,7 +83,7 @@ export function EvidenceTimeline({ conflict, compact = false }: { conflict: Conf
             </pattern>
           </defs>
 
-          {/* التدريج */}
+          {/* Ticks */}
           {ticks.map((d) => (
             <g key={d} data-tick-day={d}>
               <line x1={x(d)} x2={x(d)} y1={TOP - 6} y2={plotBottom} stroke="#D6D0C6" strokeWidth="1" />
@@ -93,7 +93,7 @@ export function EvidenceTimeline({ conflict, compact = false }: { conflict: Conf
             </g>
           ))}
 
-          {/* الأشرطة */}
+          {/* Bars */}
           {rows.map(({ p, s, e }, i) => {
             const y = TOP + i * ROW_H;
             return (
@@ -109,7 +109,7 @@ export function EvidenceTimeline({ conflict, compact = false }: { conflict: Conf
             );
           })}
 
-          {/* التداخل أو الفاصل */}
+          {/* Overlap or gap */}
           {isOverlap ? (
             <g data-overlay="overlap" data-x1={marker.x1} data-x2={marker.x2}>
               <rect x={marker.x1} y={TOP - 4} width={Math.max(marker.x2 - marker.x1, 2)} height={rows.length * ROW_H} fill={`url(#hatch-${uid})`} fillOpacity="0.85" stroke={accent} strokeWidth="2" />
@@ -127,7 +127,7 @@ export function EvidenceTimeline({ conflict, compact = false }: { conflict: Conf
           )}
         </svg>
       </div>
-      {/* البداية والنهاية بعناوين منفصلة حتى لا تنعكس التواريخ */}
+      {/* Start and end under separate labels so the dates are not reversed */}
       <table className={`mt-2 w-full ${compact ? 'text-[14px]' : 'text-[14px]'}`}>
         <thead>
           <tr className="text-muted">

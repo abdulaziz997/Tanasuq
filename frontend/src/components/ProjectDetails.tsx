@@ -29,7 +29,7 @@ function describe(c: ConstraintSummary) {
   );
 }
 
-/** تفاصيل المشروع وقيوده المؤكدة. النص الأصلي والسبب لجهة المشروع والمسؤول فقط. */
+/** Project details and confirmed constraints. The original text and reason are visible to the project's agency and admins only. */
 export function ProjectDetails({ projectId, projects, showSummary = true }: { projectId: string; projects: VisibleProject[]; showSummary?: boolean }) {
   const { flash, bumpData, dataVersion } = useSession();
   const [nonce, setNonce] = useState(0);

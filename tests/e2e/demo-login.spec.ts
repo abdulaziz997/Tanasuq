@@ -1,7 +1,7 @@
 import { expect, kpi, login, nav, startServer, stopServer, test } from './server.js';
 
-// الخادم كما يعمل على Railway: وضع النشر العام خلف وسيط HTTPS (الترويسة يضيفها الوسيط)
-// مفتاح وهمي: وجوده لا يفعّل Gemini في النسخة العامة
+// The server as it runs on Railway: public mode behind an HTTPS proxy (the proxy adds the header)
+// Fake key: its presence does not enable Gemini in the public version
 const PUBLIC = { TANASEQ_PUBLIC: '1', TANASEQ_DEMO: '1', GEMINI_API_KEY: 'not-a-real-key' };
 test.use({ extraHTTPHeaders: { 'x-forwarded-proto': 'https' } });
 
@@ -33,7 +33,7 @@ test('جرّب كمسؤول: خريطة وتنبيهات، والحسابات م
   await page.waitForLoadState('networkidle');
   expect(consoleErrors).toEqual([]);
   await page.goto('about:blank');
-  // الجلسة تبقى بعد إعادة تشغيل الخادم (إعادة نشر) لأنها في القاعدة على القرص
+  // The session survives a server restart (redeploy) because it is stored in the database on disk
   await stopServer();
   await startServer({ fresh: false, extraEnv: PUBLIC });
   await page.goto('/');
@@ -47,7 +47,7 @@ test('Try as Agency User: واجهة إنجليزية ونطاق جهة واحد
   const btn = page.getByRole('button', { name: 'Try as Agency User' });
   await btn.scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: 'Try as Admin' })).toBeVisible();
-  // كل زر داخل بطاقة الدخول ولا يخرج عنها
+  // Every button stays inside the sign-in card
   const card = (await page.locator('form').boundingBox())!;
   for (const name of ['Try as Admin', 'Try as Agency User']) {
     const b = (await page.getByRole('button', { name }).boundingBox())!;
