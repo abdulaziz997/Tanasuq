@@ -2,7 +2,7 @@
 
 **English** | [العربية](docs/README_AR.md)
 
-**Live demo:** not deployed yet. The link will be added here after deployment.
+**Live demo:** [tanasuq-production.up.railway.app](https://tanasuq-production.up.railway.app). Choose **Try as Admin** or **Try as Agency User**; no account is needed.
 
 A full-stack web prototype that helps municipalities and service agencies coordinate road excavation works. Tanasuq detects schedule conflicts on the same road segment before work starts, explains each one, and suggests alternative dates for staff to review.
 
@@ -131,9 +131,9 @@ Railway builds the included `Dockerfile` automatically. The SQLite database live
    | Variable | Value |
    |---|---|
    | `TANASEQ_DEMO` | `1` to show the two quick-login buttons |
-   | `SESSION_SECRET` | A random value of at least 32 characters (recommended) |
+   | `SESSION_SECRET` | Optional. A random value of at least 32 characters; if omitted, the server creates one and keeps it on the volume |
 
-   Generate a secret with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
+   To set your own secret, generate it with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
    Do not add `GEMINI_API_KEY`. The public version ignores it, so AI usage costs nothing.
 4. In the service settings, set the **healthcheck path** to `/api/health`.
 5. Deploy, then generate a public domain under **Networking**.
